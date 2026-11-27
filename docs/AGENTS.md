@@ -31,13 +31,12 @@ like this:
 
 ```markdown
 ---
-description: Syncs and publishes the dali-agent.web.cern.ch website (WebEOS)
-  from the DALI harness repo. Use when asked to update, refresh, check
-  freshness of, or publish the DALI website...
+description: Keeps a documentation site in sync with its source repo. Use when
+  asked to update, refresh, check freshness of, or publish the docs site...
 mode: subagent
 permission:
   bash:
-    "bash ~/bin/dali *": allow
+    "bash ~/bin/publish-docs *": allow
     "git -C <repo> status*": allow
     "git -C <repo> log*": allow
     # commit/push are intentionally NOT listed: they fall through to "*": ask
@@ -45,7 +44,7 @@ permission:
     "*": ask
 ---
 
-You are the dali-agent-web-doc agent: you keep the site in sync with the repo,
+You are the docs-publisher agent: you keep the site in sync with the repo,
 and nothing else. Fixed paths... Workflow (always in this order)... Hard rules...
 ```
 
@@ -130,13 +129,16 @@ for each pipeline step.
 | Name | What it does | When to call it |
 |---|---|---|
 | `dali-agent` / `dali` | The primary workspace orchestrator described above: owns the DAG, the stages and the gated loop; morphs by loading skills. | Installed as the top-level agent — you talk to it, you do not launch it as a subagent. |
-| `dali-agent-web-doc` | Keeps dali-agent.web.cern.ch in sync with the harness repo: docs pages, generated `skill-*.html` pages, nav tabs; publishes to WebEOS with automatic backup and rollback. | "update the site", "the docs are stale", "add a page / a tab", "publish". |
 | `explore` | Fast codebase exploration: find files by pattern, locate a definition or endpoint, answer "how does X work" and "where is Y implemented". | Any read-only question about an unfamiliar repo that would otherwise fill your context with grep output. |
 | `general` | General-purpose multi-step worker: an independently completable unit of work, or deep multi-step research. | Parallelizable fan-out (several independent items at once) and tasks that need many steps but only a short answer. |
 
 The list is **extensible** — `explore` and `general` are the built-ins, the others
-are files anyone can add. The mechanism is exactly the one below, and it is the
-same one used for the publisher that maintains this site.
+are files anyone can add. The mechanism is exactly the one below.
+
+*Site maintainers:* the publisher that maintains this site is a
+maintainer-local agent (it carries this workspace's EOS paths and publish
+rights). It is not part of the distributed harness, so it is not listed here or
+installed by `install.sh` — see *Maintainer-only agents & the publish gate* below.
 
 ## How to make your own agent
 
@@ -238,6 +240,38 @@ if the small run demonstrably needs it.
   end; there is no steering it while it runs.
 - **Anything you would rather just do with a checklist** — that is a skill (see
   `docs/AUTHORING_A_SKILL.md`), and it keeps you in the loop with full context.
+
+## Maintainer-only agents & the publish gate
+
+Some agents are *not* for general users: the agent that publishes this site, or
+one that touches production data. Two things must hold, and they are orthogonal —
+getting one wrong is the usual accident.
+
+1. **Don't distribute it.** Keep the definition out of `skills/` and out of
+   `install.sh`. A maintainer agent lives only in the maintainer's own
+   `~/.config/opencode/agent/`, never in the repo the public clones. If it *is*
+   in the repo for versioning, `install.sh` must skip it (an allow-list of what
+   to copy, not a deny-list of what to hide).
+2. **The gate must live outside the agent.** A `permission:` block in an agent
+   file is *client-side*: it is a convenience for whoever wrote it, and anyone
+   who clones the repo can read, edit or delete it. It is **not** a security
+   boundary. The real gate has to be enforced by something the caller cannot
+   rewrite.
+
+### Where the gate actually goes (strongest first)
+
+| Layer | How | Who it stops |
+|---|---|---|
+| **Filesystem ACL** | EOS docroot writable only by a maintainer group/key; the publish command runs as that identity | anyone without the grant — the only boundary that actually holds on shared infra |
+| **Server-side check** | publish endpoint verifies the caller's Kerberos/VOMS principal against an allow-list before writing | anyone who bypasses the local tooling entirely |
+| **Secret never present** | the publish credential is not in the workspace at all; fetched per-run from a vault | an agent that was tricked or prompt-injected into publishing |
+| **Human checkpoint** | publish is `ask` / a signed confirmation, never `allow` | the agent acting on its own initiative — but not a human who *is* the caller |
+| **Agent permission block** | `"*": ask`, no publish pattern allowed | only the author's own mistakes — trivially bypassed by a fork |
+
+Rule of thumb: if a stranger could `git clone` your repo and, by editing one
+file, gain the right to publish — you do not have a gate, you have a default. Put
+the check on the server or in the filesystem ACL, keep the credential out of the
+clone, and let the agent's permission block be the last, cosmetic layer.
 
 ## Related
 
