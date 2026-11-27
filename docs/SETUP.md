@@ -69,6 +69,11 @@ git clone https://gitlab.cern.ch/lasalle/DALI-nucleus /tmp/dali-harness
 (Or use your local checkout; substitute its path below. In every route the
 installer is `install/install.sh`.)
 
+> **Getting the harness is only half the install.** Whichever route you pick,
+> you still run `install/install.sh` (next section) to copy the skills into your
+> IDE config — e.g. `~/.config/opencode/skill/` for opencode. "Light" refers to
+> how you *fetch* the sources, not to skipping the install step.
+
 Or pull it from PyPI, which ships the same skills, the DALI agent definition,
 the membrane and the sandbox as package data of
 [`rag-ai-scientist`](https://pypi.org/project/rag-ai-scientist/):
