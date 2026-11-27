@@ -21,6 +21,8 @@ DALI-basic-harness/
 │   ├── ap-starterkit-execution/SKILL.md   # worked example: LHCb Analysis Productions starterkit
 │   ├── pipeline-checker/SKILL.md          # audit a draft vs repo -> missing-results matrix + run map
 │   ├── timekeeper/SKILL.md                # long-horizon planning + 80/20 priority recall
+│   ├── research-hedge/SKILL.md            # literature sweep + JEV EV-triage of research directions (+ optional RAG brain & UI)
+│   ├── idea-board/SKILL.md                # research ideas -> markdown kanban (Obsidian/CodiMD) + optional private HTML
 │   ├── membrane/SKILL.md                  # semipermeable security boundary: rules to enforce
 │   ├── writing-internal-note/SKILL.md     # doc skills: internal notes (INT/memo/progress)
 │   ├── writing-analysis-note/SKILL.md     # doc skills: Analysis Notes / ASNs
