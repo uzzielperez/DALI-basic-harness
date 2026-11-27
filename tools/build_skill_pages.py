@@ -364,6 +364,47 @@ SIDEBAR = """<nav class="sidebar">
   </div>
 
   <div class="nav-group">
+    <p class="nav-title">Agents</p>
+    <ul>
+      <li><a href="agents.html">Agents <span class="beta-badge">New</span></a></li>
+      <li><a href="agents.html#vs-skill">Agent vs Skill</a></li>
+      <li><a href="agents.html#orchestrator">The Orchestrator</a></li>
+      <li><a href="agents.html#shipping">Agents that Ship</a></li>
+      <li><a href="agents.html#own">Make Your Own</a></li>
+    </ul>
+  </div>
+
+  <div class="nav-group">
+    <p class="nav-title">Harnesses</p>
+    <ul>
+      <li><a href="harnesses.html">Harness Library <span class="beta-badge">New</span></a></li>
+      <li><a href="harnesses.html#what">What is a harness</a></li>
+      <li><a href="harnesses.html#anatomy">Anatomy</a></li>
+      <li><a href="harnesses.html#library">The four harnesses</a></li>
+    </ul>
+  </div>
+
+  <div class="nav-group">
+    <p class="nav-title">LangGraph</p>
+    <ul>
+      <li><a href="langgraph.html">LangChain / LangGraph <span class="beta-badge">New</span></a></li>
+      <li><a href="langgraph.html#when">When to reach for it</a></li>
+      <li><a href="langgraph.html#workflow">Controlled workflow</a></li>
+      <li><a href="langgraph.html#template">Template script</a></li>
+    </ul>
+  </div>
+
+  <div class="nav-group">
+    <p class="nav-title">Tools &amp; MCP</p>
+    <ul>
+      <li><a href="tools-mcp.html">Tools &amp; MCP <span class="beta-badge">New</span></a></li>
+      <li><a href="tools-mcp.html#what">What MCP gives you</a></li>
+      <li><a href="tools-mcp.html#inventory">Inventory</a></li>
+      <li><a href="tools-mcp.html#rag">The RAG brain</a></li>
+    </ul>
+  </div>
+
+  <div class="nav-group">
     <p class="nav-title">This skill</p>
     <ul>
 {toc}

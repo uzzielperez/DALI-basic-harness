@@ -1,0 +1,10 @@
+# Negative controls: checks that MUST FAIL. A harness whose negatives all
+# pass is grading nothing. Keep at least one here at all times (iron rule 2).
+# This one names a fact deliberately absent from the corpus.
+checks:
+  - id: N99
+    tier: 1
+    kind: file_contains
+    file: corpus/README.txt
+    expect_keywords: ["solenoid tesla"]   # not in the corpus on purpose
+    expect: unresolved

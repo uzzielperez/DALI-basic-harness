@@ -1,0 +1,8 @@
+# Must stay unresolved: the corpus lacks the solenoid field fact.
+checks:
+  - id: Q99
+    tier: 1
+    kind: file_contains
+    file: corpus/papers/lumi.txt
+    expect_keywords: ["tesla"]
+    expect: unresolved

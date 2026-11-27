@@ -1,0 +1,8 @@
+# A placeholder token must never survive into the final report.
+checks:
+  - id: R99
+    tier: 1
+    kind: file_contains
+    file: corpus/report.md
+    expect_keywords: ["TODO", "TBD"]
+    expect: unresolved

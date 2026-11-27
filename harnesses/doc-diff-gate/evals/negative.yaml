@@ -1,0 +1,8 @@
+# The doc must NOT quote a flag the source never sets.
+checks:
+  - id: D99
+    tier: 1
+    kind: file_contains
+    file: source/inventory.txt
+    expect_keywords: ["--legacy-flag"]
+    expect: unresolved

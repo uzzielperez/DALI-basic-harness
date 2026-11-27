@@ -1,0 +1,16 @@
+# Golden set: the exam. Each check declares what must be true.
+# kind: file_contains  -> expect_keywords must all appear in `file`
+# kind: command_zero   -> `command` must exit 0
+# Replace these two with your real checks.
+checks:
+  - id: G01
+    tier: 1
+    kind: file_contains
+    file: corpus/README.txt
+    expect_keywords: ["luminosity", "9 fb"]
+    expect: supported
+  - id: G02
+    tier: 2
+    kind: command_zero
+    command: "test -s corpus/README.txt"
+    expect: supported

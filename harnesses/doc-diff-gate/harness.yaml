@@ -1,0 +1,13 @@
+# doc-diff-gate harness — edit this file to fit your task. See ../README.md.
+task: doc-diff-gate
+
+run:
+  max_attempts: 3
+
+gates:
+  tier1_min: 1.0
+
+remedies:
+  - "loosen the failing check's expect_keywords in evals/golden.yaml (only if the fact really is present)"
+  - "add the missing fact to the corpus/source, never to the generated output"
+  - "escalate: a gate surviving two remedies is a spec problem, not a config problem"

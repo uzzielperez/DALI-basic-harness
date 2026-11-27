@@ -1,0 +1,15 @@
+# golden-set-runner harness — edit this file, nothing else, to fit your task.
+task: my-task                      # free text, appears in the report
+
+run:
+  max_attempts: 3                  # escalate to the human after this many
+
+gates:
+  tier1_min: 1.0                   # fraction of tier-1 golden checks that must pass
+
+# Ordered remedies. On a failed gate the loop applies remedy #attempt, then
+# retries. The loop may ONLY do what is listed here — it never improvises.
+remedies:
+  - "raise retrieval top_k / loosen the check's expect_keywords in evals/golden.yaml"
+  - "add the missing fact to the corpus, never to the answer"
+  - "escalate: a gate that survives two remedies is a spec problem, not a config problem"

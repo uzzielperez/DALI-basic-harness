@@ -1,0 +1,8 @@
+# Gated QA: every claim must resolve to retrieved corpus text.
+checks:
+  - id: Q01
+    tier: 1
+    kind: file_contains
+    file: corpus/papers/lumi.txt
+    expect_keywords: ["9 fb", "luminosity"]
+    expect: supported

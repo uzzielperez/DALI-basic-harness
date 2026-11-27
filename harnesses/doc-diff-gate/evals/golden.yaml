@@ -1,0 +1,8 @@
+# Every quantity the doc quotes must appear in the source inventory.
+checks:
+  - id: D01
+    tier: 1
+    kind: file_contains
+    file: source/inventory.txt
+    expect_keywords: ["--energy=13.6"]
+    expect: supported
