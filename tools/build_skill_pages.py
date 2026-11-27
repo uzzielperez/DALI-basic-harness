@@ -51,6 +51,7 @@ CATALOGUE = [
     "ap-starterkit-execution",
     "pipeline-checker",
     "timekeeper",
+    "handback",
     "research-hedge",
     "idea-board",
     "analysis-writeup-builder",
