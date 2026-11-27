@@ -353,6 +353,16 @@ SIDEBAR = """<nav class="sidebar">
   </div>
 
   <div class="nav-group">
+    <p class="nav-title">RAG</p>
+    <ul>
+      <li><a href="rag.html">Optional RAG <span class="beta-badge">New</span></a></li>
+      <li><a href="rag.html#models">Embedding models</a></li>
+      <li><a href="rag.html#build">Build a vector DB</a></li>
+      <li><a href="rag.html#pipeline">Plug into the pipeline</a></li>
+    </ul>
+  </div>
+
+  <div class="nav-group">
     <p class="nav-title">Skills</p>
     <ul>
       <li><a href="skills.html">Skill Catalogue</a></li>
