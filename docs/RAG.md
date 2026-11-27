@@ -12,9 +12,15 @@ to answer from a large corpus (a code repo, a stack of papers) without stuffing
 it all into the context window. You already have the **pipeline** (Snakemake
 stages, the gated loop); this is the knowledge index that pipeline can query.
 
-## Is there a skill that builds one? Not yet
+## Is there a skill that builds one? Yes — `build-rag`
 
-There is **no dedicated `build-rag` skill** in the catalogue today. What exists:
+There is a dedicated **`build-rag`** skill in the catalogue. It builds a chroma
+index over a corpus, pins the embedding model in collection metadata, verifies a
+known-answer query plus a must-fail negative control, and registers the result
+with the `rag-memory` MCP. Load it when dali reaches a retrieval step or you say
+"build a RAG / index this repo / vector database".
+
+Related pieces that predate it and still apply:
 
 - **`research-hedge`** — builds a small chroma "brain" of fetched papers, but
   only as an optional phase of a literature sweep, not as a general tool.
@@ -22,12 +28,9 @@ There is **no dedicated `build-rag` skill** in the catalogue today. What exists:
   BM25/citations), the conceptual walkthrough.
 - **`rag-memory` MCP** (`rag_mcp_v2.py`) — *serves* an already-built index
   (`brain_search`, `rag_search`); it does not build one.
-- **`tools/rebuild_index.py`** (in the reconstruction-brain repo) — the real
-  builder: walks a codebase, chunks it, embeds into a persistent chroma
-  collection. This page wraps that pattern into a reusable recipe.
-
-A small `build-rag` skill is the obvious next addition; the script below is what
-it would ship.
+- **`tools/rebuild_index.py`** (reconstruction-brain repo) and
+  **`tools/build_rag.py`** — the builder the `build-rag` skill wraps into a
+  reusable recipe; the minimal example below is that same shape.
 
 ## The default embedding model
 
