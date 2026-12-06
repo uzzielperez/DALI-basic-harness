@@ -416,6 +416,16 @@ SIDEBAR = """<nav class="sidebar">
   </div>
 
   <div class="nav-group">
+    <p class="nav-title">Ethics</p>
+    <ul>
+      <li><a href="ethics.html">Ethics <span class="beta-badge">New</span></a></li>
+      <li><a href="ethics.html#responsibility">Power &amp; responsibility</a></li>
+      <li><a href="ethics.html#credit">Intellectual honesty</a></li>
+      <li><a href="ethics.html#enforced">What the harness enforces</a></li>
+    </ul>
+  </div>
+
+  <div class="nav-group">
     <p class="nav-title">This skill</p>
     <ul>
 {toc}
