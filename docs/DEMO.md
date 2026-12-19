@@ -59,7 +59,7 @@ Demo script inside the agent (each command is one stage):
 
 ```text
 setup        # scaffolds analysis/ docs/ state/ reports/ + skill
-index        # static code graph of analysis/ into state/code_graph.json
+index        # code graph of analysis/ (or several roots + Snakefile) into state/code_graph.json, via .dali/bin/index_code.py
 claims       # reference numbers from docs/ into state/claims.yaml (with provenance)
 reconcile    # groups code into steps -> state/pipeline.yaml, STOPS for your approval
 build        # mirrors pipeline.yaml into Snakefiles; snakemake -n / --dag must pass

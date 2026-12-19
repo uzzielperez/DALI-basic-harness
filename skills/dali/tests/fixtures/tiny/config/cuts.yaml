@@ -1,0 +1,2 @@
+mass_window: [5400, 5800]
+bdt: models/bdt.xml

@@ -68,9 +68,33 @@ Never fork the loop itself into a new agent.
    `state/domain.yaml` (ask the user which domain if not stated). The `dali`
    skill and its profiles ship with the harness; only fill in what your
    workspace adds.
-2. `index` — `python scripts/index_code.py analysis/ -o state/code_graph.json`;
-   optionally `index_code.py trace <strace.log> -o state/trace_edges.json`.
-   Tag edges static | traced | inferred. Read source code only, never data.
+2. `index` — build the code graph with the shipped indexer
+   (`install.sh` puts it at `.dali/bin/index_code.py`; the same file is
+   `skills/dali/scripts/index_code.py` and, from `rag-ai-scientist >= 0.2.8`,
+   the `dali-index-code` command). Give it every code root, and Snakefiles:
+   ```bash
+   python3 .dali/bin/index_code.py src/ include/ macros/ workflow/ scripts/ -o state/code_graph.json
+   # no roots: uses whichever of analysis/ src/ include/ macros/ workflow/
+   # scripts/ python/ options/ Snakefile exist in the workspace
+   ```
+   Optionally record one small run under `strace -f -o state/run.strace
+   -e trace=open,openat,execve,clone,clone3,fork,vfork <cmd>` and add the
+   runtime edges:
+   ```bash
+   python3 .dali/bin/index_code.py trace state/run.strace -o state/trace_edges.json
+   python3 .dali/bin/index_code.py merge state/code_graph.json state/trace_edges.json -o state/code_graph.merged.json
+   python3 .dali/bin/index_code.py check state/*.json     # schema 1.0 validation
+   ```
+   Every edge carries `edge: static | traced | inferred` plus `evidence`
+   (file, line, text; pid and syscall for traced). Format:
+   `docs/INDEX_SCHEMA.md` of the harness and `.dali/schemas/code_graph.schema.json` (`schema_version` "1.0"). Snakefiles
+   and `*.smk` give `rule:<name>` nodes, `artifact:<pattern>` nodes and
+   `rule_input` / `rule_output` / `rule_script` / `rule_shell` / `rule_dep`
+   edges. The indexer reads source code only, never data: data files are
+   recorded by name, never opened; `.git`/build dirs are pruned and symlinks
+   leading out of the roots are not followed. `reconcile` groups this graph
+   into steps; `report` quotes `edges_by_tag` for the static/traced/inferred
+   split.
 3. `claims` — extract reference numbers from `docs/` into `state/claims.yaml`
    with full provenance (document, page, table). Never invent a number.
 4. `reconcile` — group graph into steps, match claims, write

@@ -1,0 +1,23 @@
+configfile: "config/config.yaml"
+include: "rules/fit.smk"
+
+rule all:
+    input:
+        "out/fit_{year}.root".format(year=2024),  # comment with "quotes"
+        "out/report.html"
+
+rule select:
+    input:
+        "data/input_{year}.root"
+    output:
+        "out/selected_{year}.root"
+    script:
+        "../src/select.py"
+
+rule report:
+    input:
+        rules.fit.output
+    output:
+        "out/report.html"
+    shell:
+        "python scripts/make_report.py {input} {output}"

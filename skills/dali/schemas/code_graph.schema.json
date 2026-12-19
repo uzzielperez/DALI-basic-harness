@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dali-agent.web.cern.ch/schemas/code_graph-1.0.json",
+  "title": "DALI code graph (code_graph.json, trace_edges.json, merged graphs)",
+  "description": "Output of skills/dali/scripts/index_code.py (scan | trace | merge). One format for all three documents so they can be merged. Edges are directed source -> target; the 'edge' field records provenance: static (literal reference in source, resolved exactly), inferred (heuristic: basename match, Snakemake wildcard pattern, output->input pattern match), traced (observed at run time in an strace log). Readers must ignore unknown fields; a change of the major schema_version means a breaking change.",
+  "type": "object",
+  "required": ["schema_version", "document", "nodes", "edges"],
+  "properties": {
+    "schema_version": {"type": "string", "pattern": "^1\\.[0-9]+$", "description": "Schema version, currently 1.0."},
+    "document": {"enum": ["code_graph", "trace_edges", "merged"]},
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "version": {"type": "string"},
+        "args": {"type": "object"}
+      }
+    },
+    "generated_at": {"type": "string", "description": "UTC ISO-8601 timestamp."},
+    "roots": {"type": "array", "items": {"type": "string"}, "description": "Code roots (scan) or strace log names (trace), relative to the workspace."},
+    "node_count": {"type": "integer", "minimum": 0},
+    "edge_count": {"type": "integer", "minimum": 0},
+    "edges_by_kind": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "edges_by_tag": {
+      "type": "object",
+      "properties": {
+        "static": {"type": "integer"},
+        "traced": {"type": "integer"},
+        "inferred": {"type": "integer"}
+      }
+    },
+    "stats": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "Counters: files_scanned, dirs_pruned, skipped_large, symlinks_out_of_roots, system_paths_dropped, ..."},
+    "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}}
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {"type": "string", "description": "Unique id. Files: workspace-relative POSIX path. Prefixed ids: rule:<name>, artifact:<pattern>, module:<name>, proc:<pid>."},
+        "path": {"type": ["string", "null"], "description": "Workspace-relative path when the node is (or is defined in) a file; the Snakefile for rules; the literal pattern for artifacts."},
+        "kind": {"enum": ["source", "rule", "artifact", "module", "external", "data", "process", "file"],
+                 "description": "source: indexed code file; rule: Snakemake rule/checkpoint; artifact: Snakemake input/output/log pattern; module: unresolved import; external: referenced file outside the roots (text only, never opened); data: referenced data product (never opened); process: traced pid; file: other traced path."},
+        "lang": {"type": "string", "description": "python, cpp, shell, yaml, toml, config, gaudi-opts, cmake, make, snakemake, script."},
+        "pattern": {"type": "boolean", "description": "Artifacts only: path contains {wildcards}."},
+        "metrics": {
+          "type": "object",
+          "description": "Open set of numbers/flags. Common keys: bytes, lines, functions, classes, includes, entrypoint, parse_error, rules (Snakefiles), line/type/n_input/n_output (rules), pid/exe/argv (processes)."
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["source", "target", "kind", "edge"],
+      "properties": {
+        "source": {"type": "string", "description": "Node id."},
+        "target": {"type": "string", "description": "Node id."},
+        "kind": {"type": "string",
+                 "description": "Static: import, include, reads, writes, exec, source, references, config_ref, cmake_subdir, cmake_include, builds, defines_rule, snakemake_include, rule_input (artifact -> rule), rule_output (rule -> artifact), rule_script, rule_shell, rule_dep (producer rule -> consumer rule), matches_pattern (artifact -> concrete path). Traced: execve, runs_script, spawns, reads, writes."},
+        "edge": {"enum": ["static", "traced", "inferred"]},
+        "evidence": {
+          "type": "object",
+          "description": "Why the edge exists. static/inferred: file, line, text (and reason for inferred). traced: file (log name), line, pid, syscall, flags."
+        }
+      }
+    }
+  }
+}

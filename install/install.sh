@@ -75,6 +75,8 @@ Hard rules:
   \`python3 .dali/membrane/bin/membrane_check.py --workspace . <file>\`, quote only
   \`membrane_filter.py\` output, tail logs only via \`membrane_tail.py\`.
 - EXECUTE-phase code runs confined: \`sandbox/bin/sandbox_run.sh --workspace .\`.
+- Code graph (\`index\`): \`python3 .dali/bin/index_code.py <code roots> -o state/code_graph.json\`
+  (several roots and Snakefiles allowed; reads source only, never data).
 - Never invent a reference number; never edit an output to satisfy a gate —
   change the input or the config. Escalate to the human after 3 failed attempts.
 - Be brief in chat; put detail in \`reports/workflow.md\` / \`workflow.html\`.
@@ -179,6 +181,11 @@ strip_agent_block() { # strip_agent_block <file> — remove files we installed
 install_shared() {
   run "mkdir -p '$WORKSPACE/.dali'"
   run "cp -rf '$REPO/membrane' '$REPO/sandbox' '$WORKSPACE/.dali/'"
+  # code indexer for the `index` stage (+ its output schema)
+  run "mkdir -p '$WORKSPACE/.dali/bin' '$WORKSPACE/.dali/schemas'"
+  run "cp -f '$REPO/skills/dali/scripts/index_code.py' '$WORKSPACE/.dali/bin/index_code.py'"
+  run "cp -f '$REPO/skills/dali/schemas/code_graph.schema.json' '$WORKSPACE/.dali/schemas/'"
+  log "indexer -> $WORKSPACE/.dali/bin/index_code.py (schema in .dali/schemas/)"
   run "mkdir -p '$WORKSPACE/.dali/mcp'"
   # full contract for agents that only load a short instructions file
   if [ "$DRY" = 0 ]; then
@@ -417,6 +424,12 @@ check_ide() { # check_ide <ide> — report drift vs the repo; write nothing
   else
     echo "    membrane (.dali/): up to date"
   fi
+  if cmp -s "$REPO/skills/dali/scripts/index_code.py" "$WORKSPACE/.dali/bin/index_code.py" \
+     && cmp -s "$REPO/skills/dali/schemas/code_graph.schema.json" "$WORKSPACE/.dali/schemas/code_graph.schema.json"; then
+    echo "    indexer (.dali/bin/index_code.py): up to date"
+  else
+    echo "    indexer (.dali/bin/index_code.py): stale or missing"; CHECK_STALE=1
+  fi
 }
 
 if [ "$CHECK" = 1 ]; then
@@ -446,5 +459,6 @@ Done. Next:
   1. cd $WORKSPACE && start your agent, then say: setup
   2. optional MCP servers: $WORKSPACE/.dali/mcp/<ide>.json|toml
   3. verify the membrane: python3 $WORKSPACE/.dali/membrane/tests/selftest.py
+  4. index your code:     python3 .dali/bin/index_code.py src/ include/ workflow/ -o state/code_graph.json
 EOF
 fi

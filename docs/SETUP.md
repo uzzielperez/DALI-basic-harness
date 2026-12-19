@@ -74,14 +74,15 @@ installer is `install/install.sh`.)
 > IDE config — e.g. `~/.config/opencode/skill/` for opencode. "Light" refers to
 > how you *fetch* the sources, not to skipping the install step.
 
-Or pull it from PyPI, which ships the same skills, the DALI agent definition,
-the membrane and the sandbox as package data of
-[`rag-ai-scientist`](https://pypi.org/project/rag-ai-scientist/):
+The PyPI package [`rag-ai-scientist`](https://pypi.org/project/rag-ai-scientist/)
+is a **companion**, not a second copy of this harness: it ships the `ras`
+harness runner, `dali-onboard` and (from 0.2.8) the `dali-index-code` code
+indexer, but **not** `install/install.sh`, the skills set, the membrane or the
+sandbox. Get those from this repository (git clone or ZIP above) and run
+`install/install.sh`; add the package only if you want its commands:
 
 ```bash
-pip install rag-ai-scientist
-PKG=$(python -c "import rag_ai_scientist, pathlib; print(pathlib.Path(rag_ai_scientist.__file__).parent)")
-"$PKG/install/install.sh" --ide opencode --workspace "$PWD"   # from the installed tree
+pip install rag-ai-scientist          # optional companion
 ```
 
 ### One-command onboarding for a new project (`dali-onboard`)
@@ -103,6 +104,43 @@ Deterministic nodes do all the work; the LLM (Groq / OpenAI-compatible) only
 proposes the plan and fixes, and every proposal is executed and validated by
 the harness before being accepted. Sessions checkpoint under
 `.dali/onboard/` and resume across invocations.
+
+## Indexing your code (`index` stage)
+
+`install.sh` copies the code indexer into every workspace it installs into:
+
+| File | Installed at | Source in this repo |
+|---|---|---|
+| indexer | `<workspace>/.dali/bin/index_code.py` | `skills/dali/scripts/index_code.py` |
+| output schema | `<workspace>/.dali/schemas/code_graph.schema.json` | `skills/dali/schemas/code_graph.schema.json` |
+
+It is a single standard-library Python file (Python >= 3.8, no dependencies).
+The same file ships in `rag-ai-scientist >= 0.2.8` as the `dali-index-code`
+command. Pass every code root of your workspace; Snakefiles and `*.smk` are
+parsed for rules:
+
+```bash
+# static graph of several roots (directories or single files)
+python3 .dali/bin/index_code.py src/ include/ macros/ workflow/ scripts/ -o state/code_graph.json
+# no roots: uses whichever of analysis/ src/ include/ macros/ workflow/ scripts/ python/ options/ Snakefile exist
+python3 .dali/bin/index_code.py -o state/code_graph.json
+
+# optional: runtime edges from one small run
+strace -f -o state/run.strace -e trace=open,openat,execve,clone,clone3,fork,vfork <your command>
+python3 .dali/bin/index_code.py trace state/run.strace -o state/trace_edges.json
+python3 .dali/bin/index_code.py merge state/code_graph.json state/trace_edges.json -o state/code_graph.merged.json
+python3 .dali/bin/index_code.py check state/code_graph.json state/trace_edges.json
+```
+
+Output format: [`docs/INDEX_SCHEMA.md`](INDEX_SCHEMA.md) (`schema_version` "1.0"; machine-readable
+JSON Schema in `skills/dali/schemas/code_graph.schema.json`).
+
+`static` means a literal reference resolved to an exact file, `inferred` a
+heuristic match (basename, Snakemake wildcard pattern), `traced` an access seen
+at run time. The indexer reads source code only: data files are recorded by
+name and never opened, `.git`, build and cache directories are pruned, files
+over 2 MB are skipped, and symlinks leading out of the roots are not followed
+(important on AFS/EOS); a root that is itself a symlink is fine. Tests: `python3 skills/dali/tests/test_index_code.py`.
 
 ## Updating an existing install
 
@@ -129,7 +167,8 @@ from:
   curl -fsSL -o dali-harness.zip https://github.com/uzzielperez/DALI-basic-harness/archive/refs/heads/main.zip
   unzip -o dali-harness.zip
   ```
-- **pip route:**
+- **pip companion** (only updates `ras`, `dali-onboard`, `dali-index-code`;
+  the harness itself still comes from the git or ZIP route):
   ```bash
   pip install -U rag-ai-scientist
   ```
@@ -153,8 +192,7 @@ command you used at install time (drop `--check`):
 
 This pulls in the updated skills set and rewrites the instructions block and
 toolkits in place. Marker-delimited blocks are replaced, not duplicated, so
-re-running is safe. (pip route: re-derive `$PKG` as above and run
-`"$PKG/install/install.sh"` from the updated tree.)
+re-running is safe.
 
 ## opencode
 

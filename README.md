@@ -67,14 +67,15 @@ git clone https://gitlab.cern.ch/lasalle/DALI-nucleus
 cd DALI-nucleus
 ```
 
-Or pull it from PyPI, which ships the same skills, the DALI agent definition,
-the membrane and the sandbox as package data of
-[`rag-ai-scientist`](https://pypi.org/project/rag-ai-scientist/):
+The PyPI package [`rag-ai-scientist`](https://pypi.org/project/rag-ai-scientist/)
+is a **companion**, not a second copy of this harness: it ships the `ras`
+harness runner, `dali-onboard` and (from 0.2.8) the `dali-index-code` code
+indexer, but **not** `install/install.sh`, the skills set, the membrane or the
+sandbox. Get those from this repository (git clone or ZIP above) and run
+`install/install.sh`; add the package only if you want its commands:
 
 ```bash
-pip install rag-ai-scientist
-PKG=$(python -c "import rag_ai_scientist, pathlib; print(pathlib.Path(rag_ai_scientist.__file__).parent)")
-"$PKG/install/install.sh" --ide opencode --workspace "$PWD"   # from the installed tree
+pip install rag-ai-scientist          # optional companion
 ```
 
 Since `rag-ai-scientist >= 0.1.10` the same package also ships the DALI
