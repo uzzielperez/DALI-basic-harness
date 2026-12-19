@@ -1,0 +1,20 @@
+# Per-file exemptions from the protected scopes - TEMPLATE.
+#
+# The membrane never reads this shipped copy. Exemptions count only in the
+# workspace override <workspace>/.dali/membrane/exempt-protected.txt, which
+# only the human writes (never the environment, the command line or an agent).
+#
+# One workspace-relative fnmatch glob per line ('*' also crosses '/'), '#' comments.
+# A matching file skips the protected-scope check ONLY:
+#   - it must still match approved-crossings.txt (an exemption is not an approval);
+#   - '!' denials and hard denials (keys, de-identification state) still apply;
+#   - its numbers leave the protected-value index; numbers it shares with files
+#     that are still protected stay scrubbed;
+#   - each crossing through an exemption is logged as EXEMPT.
+#
+# Broad lines are ignored: the file name (last component) must be literal, no
+# '**', no trailing '/', no absolute path or '..', no bare number as file name,
+# and a pattern with wildcards must start with a literal top directory.
+#
+# Example:
+# results/*/control/summary_check.json     # control channel, one file per year

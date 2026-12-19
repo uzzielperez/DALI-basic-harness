@@ -1,0 +1,34 @@
+# Protected results: scopes the gate refuses (membrane_check.py exit 1 with
+# reason "protected ..."), membrane_tail.py refuses, and membrane_filter.py
+# scrubs numerically ([PROTECTED]). The model reads them only through
+# membrane_view.py: verdicts, relative shifts, blinded values.
+#
+# This shipped file protects NOTHING by default. Put the real scopes in the
+# workspace override <workspace>/.dali/membrane/protected-results.txt (or pass
+# --protected FILE / $MEMBRANE_PROTECTED). All sources are combined (union).
+#
+# Syntax, one per line ('#' comments):
+#   PATTERN | glob:PATTERN   fnmatch on the path relative to the workspace
+#                            (a directory pattern also covers what is below it)
+#   run:RUNID                any path component containing RUNID (globs allowed)
+#   year:YYYY                YYYY as a number token anywhere in the path
+#   except:PATTERN           reviewed false positive of a year:/run: rule
+#                            (never exempts an explicit glob)
+#   public:NUMBER            a public constant (a PDG mass, a fit window) that
+#                            also appears in protected files; not scrubbed.
+#                            The human adds these. Never put a result here.
+#   root:DIR                 where results live; always scanned for the
+#                            protected-value index. Not a scope.
+#
+# except: and public: loosen the policy, so they are read only here and in the
+# workspace override, never from a file named on the command line.
+#
+# Examples (uncomment / adapt in the workspace override):
+# root: results
+# year: 2031
+# run: blind-run-0042
+# glob: results/unblinded/*
+#
+# Single files inside a protected scope that the agents may read in full are
+# exempted by the human in <workspace>/.dali/membrane/exempt-protected.txt
+# (see config/exempt-protected.txt and README "Per-file exemptions").

@@ -6,7 +6,8 @@ Usage:
     NO_COLOR=1 python3 banner.py      # plain text info only
     python3 banner.py --png out.png   # render a preview image (needs Pillow)
 
-The values on the right come from environment variables, e.g.
+The values on the right come from environment variables (set by install.sh), else from
+.dali/install.json (found from the current directory upwards), e.g.
     DALI_VERSION="0.3.1 · 84af276" DALI_SKILLS=19 python3 banner.py
 DALI_MEMBRANE_OK=0 turns the membrane dot red (self-test failed).
 Standard library only; Pillow is imported only for --png.
@@ -219,8 +220,70 @@ WORDMARK = [
 ]
 
 
+def _install_json():
+    """.dali/install.json written by install.sh (searched from the cwd upwards)."""
+    import json
+    d = os.path.abspath(os.getcwd())
+    for _ in range(8):
+        f = os.path.join(d, ".dali", "install.json")
+        if os.path.isfile(f):
+            try:
+                with open(f) as fh:
+                    return json.load(fh)
+            except (OSError, ValueError):
+                return {}
+        up = os.path.dirname(d)
+        if up == d:
+            break
+        d = up
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "install.json")
+    try:
+        with open(here) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def _from_json():
+    j = _install_json()
+    if not j:
+        return {}
+    ws = j.get("workspace", "-")
+    if len(ws) > 30:
+        ws = "\u2026/" + "/".join(ws.rstrip("/").split("/")[-3:])
+    st = j.get("selftest", "not run")
+    return {
+        "DALI_VERSION": "%s \u00b7 %s" % (j.get("version", "dev"), j.get("sha", "")),
+        "DALI_IDE": "%s  (scope: %s)" % (j.get("ide", "-"), j.get("scope", "-")),
+        "DALI_WORKSPACE": ws,
+        "DALI_SKILLS": str(j.get("skills", "-")),
+        "DALI_AGENTS": ", ".join(j.get("agents", [])) or "none",
+        "DALI_MEMBRANE": "self-test " + st,
+        "DALI_MEMBRANE_OK": "1" if _all_passed(st) or st.startswith("skipped") else "0",
+        "DALI_INDEXER": j.get("indexer", ".dali/bin/index_code.py"),
+    }
+
+
+def _all_passed(st):
+    import re
+    m = re.match(r"(\d+)/(\d+) passed", st or "")
+    return bool(m) and m.group(1) == m.group(2)
+
+
+_JSON = None
+
+
+def env(key, default):
+    """Environment first (set by install.sh), then .dali/install.json, then the default."""
+    global _JSON
+    if key in os.environ:
+        return os.environ[key]
+    if _JSON is None:
+        _JSON = _from_json()
+    return _JSON.get(key, default)
+
+
 def info_rows():
-    env = os.environ.get
     return [
         ("version", env("DALI_VERSION", "dev")),
         ("ide", env("DALI_IDE", "-")),
@@ -233,7 +296,7 @@ def info_rows():
 
 
 def membrane_ok():
-    return os.environ.get("DALI_MEMBRANE_OK", "1") not in ("0", "false", "no")
+    return env("DALI_MEMBRANE_OK", "1") not in ("0", "false", "no")
 
 
 def wrap(s, width):

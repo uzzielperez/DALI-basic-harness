@@ -46,6 +46,7 @@ blinding:
     trigger: "Who approves unblinding and how (e.g. review committee sign-off on a frozen git tag)."
     preconditions:                   # status: open | partial | done | advisory
       - {name: "Review sign-off", status: open, text: "...", note: "..."}
+protected_files: [out/summary.md]    # never listed, linked or opened (plus .dali/membrane/protected-results.txt)
 tabs:
   - id: "2017"                       # anchor; also the folder for copied plots/embeds
     label: "2017"
@@ -92,6 +93,15 @@ status, and its plots as images linked by **relative path into the repository**:
 `docs/pipeline/unblinding.md`. Same config, same blinding rule: a hidden key on a blind tab is written as
 **blinded** and its file is never opened. Graphviz is not needed for this format. Tests:
 `python3 tests/test_markdown_export.py` (Snakemake is stubbed).
+
+### Which snakemake, and protected files
+
+- `--snakemake CMD` selects the snakemake that is queried (`--rulegraph`, `--summary`); default `snakemake` on the
+  PATH, else `python3 -m snakemake`. Use the same one that runs the pipeline. Snakemake 7 and 8 are both supported
+  (the `--summary` table is read by its header). A rule without outputs (`all`) shows the worst status of its inputs.
+- Paths matched by `<repo>/.dali/membrane/protected-results.txt` (`glob:`/plain globs, `year:`, `run:`, `except:`) or
+  listed under `protected_files:` in `site.yaml` are never listed, linked, copied or opened, in either format: result
+  rows show "protected", rule cards say "N protected output(s), not listed", plots say "plot protected, not shown".
 
 ## 3. Publish on GitLab Pages behind SSO (project members only)
 

@@ -88,5 +88,72 @@ class MarkdownExportTest(unittest.TestCase):
         self.assertTrue((out / "README.md").exists())
 
 
+SUMMARY_7 = (
+    "output_file\tdate\trule\tversion\tlog-file(s)\tstatus\tplan\n"
+    "out/summary.md\tSat Dec 19 12:23:19 2026\tsummary\t-\t\tok\tno update\n"
+    "out/sel.json\tSat Dec 19 12:23:19 2026\tselect\t-\t\tok\tupdate pending\n"
+    "out/extra.json\t-\tselect\t-\t\tmissing\tupdate pending\n")
+SUMMARY_8 = (
+    "output_file\tdate\trule\tlog-file(s)\tstatus\tplan\n"
+    "out/summary.md\t-\tsummary\t-\tmissing\tupdate pending\n"
+    "out/sel.json\tSat Dec 19 12:23:19 2026\tselect\t\tok\tno update\n")
+
+
+class SummaryAndProtectionTest(unittest.TestCase):
+    def test_summary_snakemake7(self):
+        per = dag_site.parse_summary(SUMMARY_7)
+        self.assertEqual(per["summary"], [("out/summary.md", "done")])
+        self.assertEqual(dict(per["select"]), {"out/sel.json": "stale", "out/extra.json": "missing"})
+
+    def test_summary_snakemake8(self):
+        per = dag_site.parse_summary("Building DAG of jobs...\n" + SUMMARY_8)
+        self.assertEqual(per["summary"], [("out/summary.md", "missing")])   # not "done"
+        self.assertEqual(per["select"], [("out/sel.json", "done")])
+        st = dag_site.dag_status(["all", "summary", "select"], [("summary", "all"), ("select", "summary")],
+                                 per, planned=False)
+        self.assertEqual(st, {"all": "missing", "summary": "missing", "select": "done"})
+
+    def test_snakemake_choice(self):
+        self.assertEqual(dag_site.set_snakemake("/opt/sm/bin/snakemake --nolock"),
+                         ["/opt/sm/bin/snakemake", "--nolock"])
+        default = dag_site.set_snakemake(None)
+        self.assertTrue(default[-1].endswith("snakemake"), default)
+
+    def test_protected_never_listed_linked_or_opened(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / ".dali/membrane").mkdir(parents=True)
+            (repo / ".dali/membrane/protected-results.txt").write_text(
+                "root: out\nglob: out/summary.md\nyear: 2031\nexcept: out/2031/style.json\n")
+            (repo / "out/2031").mkdir(parents=True)
+            (repo / "out/2031/fit.png").write_bytes(b"png")
+            (repo / "out/sel.json").write_text(json.dumps({"n": 4242}))
+            prot = dag_site.Protected(repo, ["out/sel.json"])
+            for path, want in (("out/summary.md", True), ("./out/summary.md", True), ("out/2031/fit.png", True),
+                               ("out/2031/style.json", False), ("out/other.json", False),
+                               ("out/sel.json", True)):
+                self.assertEqual(prot.match(path), want, path)
+            cfg = {"title": "T", "protected_files": ["out/sel.json"],
+                   "tabs": [{"id": "s", "label": "s", "blind": False, "snakefile": "Snakefile",
+                             "results": [{"label": "n", "file": "out/sel.json", "key": "n"}],
+                             "plots": {"fit": ["out/2031/fit.png"]}}]}
+            (repo / "Snakefile").write_text("rule fit:\n    output: 'out/2031/fit.png'\n")
+            rg, sm = dag_site.rule_graph, dag_site.summary
+            dag_site.rule_graph = lambda *a: (["fit"], [])
+            dag_site.summary = lambda *a: {"fit": [("out/2031/fit.png", "done"), ("out/summary.md", "done")]}
+            try:
+                dag_site.build_markdown(cfg, repo, repo / "docs/pipeline")
+            finally:
+                dag_site.rule_graph, dag_site.summary = rg, sm
+            md = (repo / "docs/pipeline/s.md").read_text()
+            self.assertNotIn("4242", md)
+            self.assertNotIn("out/sel.json", md)
+            self.assertNotIn("out/summary.md", md)
+            self.assertNotIn("fit.png", md)
+            self.assertIn("2 protected output(s), not listed", md)
+            self.assertIn("plot protected, not shown", md)
+            self.assertIn("### `fit` (done)", md)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

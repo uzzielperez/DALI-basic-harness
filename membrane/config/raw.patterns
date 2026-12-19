@@ -1,0 +1,10 @@
+# Event-level data: column / branch names that identify single events. One
+# regex per line (Python re, case-insensitive, matched as a whole word). Text
+# that shows values next to one of these names is event data: membrane_filter.py
+# withholds the rows, whatever file they came from. Add your own branch names.
+event_?(?:number|num|no|nr|id)
+run_?(?:number|num|no|nr|id)
+evt_?(?:number|num|no|nr|id)?
+lumi_?(?:section|block)
+gps_?time
+(?:n|tot)candidates?

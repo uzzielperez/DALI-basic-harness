@@ -495,6 +495,39 @@ if [ "$CHECK" = 1 ]; then
   fi
 fi
 
+write_install_json() { # .dali/install.json: what was installed, read by banner.py and the setup interview
+  local first="" sd="" i d
+  for i in $IDES; do
+    d="$(skills_dest "$i")"
+    [ -n "$d" ] || continue
+    case "$d" in "$WORKSPACE"/*) d="${d#"$WORKSPACE"/}" ;; esac
+    [ -z "$first" ] && first="$d"
+    sd="$sd${sd:+, }\"$i\": \"$d\""
+  done
+  python3 - "$WORKSPACE/.dali/install.json" <<PYJSON 2>/dev/null || warn "could not write .dali/install.json"
+import json, sys
+json.dump({
+    "version": "$DALI_VERSION", "sha": "$DALI_SHA", "ide": "$IDE", "scope": "$SCOPE",
+    "workspace": "$WORKSPACE", "skills": $n_skills,
+    "agents": "$(echo $INSTALLED_AGENTS)".split(),
+    "selftest": "$SELFTEST",
+    "skills_dir": "$first", "skills_dirs": {$sd},
+    "dag_site": "$first/pipeline-dag-site/dag_site.py" if "$first" else "",
+    "indexer": ".dali/bin/index_code.py",
+}, open(sys.argv[1], "w"), indent=1)
+PYJSON
+}
+
+suggest_gitignore() { # never edits the user's .gitignore: prints the lines that are missing
+  local gi="$WORKSPACE/.gitignore" l miss=""
+  for l in "out/" ".snakemake/" "state/"; do
+    if [ ! -f "$gi" ] || ! grep -qxF "$l" "$gi"; then miss="$miss $l"; fi
+  done
+  [ -n "$miss" ] || return 0
+  log "suggested .gitignore lines (not added; add them if they fit your repo):"
+  for l in $miss; do printf '      %s\n' "$l"; done
+}
+
 banner() { # branded success screen: install/banner.py (panda robot scientist); plain text fallback
   local ag ws ok=1 tail3
   ag="$(echo $INSTALLED_AGENTS | sed 's/ /, /g')"
@@ -506,6 +539,7 @@ banner() { # branded success screen: install/banner.py (panda robot scientist); 
   case "$SELFTEST" in
     *passed*) [ "$(printf '%s' "$SELFTEST" | sed -E 's#^([0-9]+)/([0-9]+).*#\1#')" = \
                 "$(printf '%s' "$SELFTEST" | sed -E 's#^([0-9]+)/([0-9]+).*#\2#')" ] || ok=0 ;;
+    skipped*) ok=1 ;;
     *) ok=0 ;;
   esac
   echo
@@ -547,14 +581,25 @@ if [ "$UNINSTALL" = 1 ]; then
 elif [ "$DRY" = 1 ]; then
   log "dry run: nothing written (DALI harness $DALI_VERSION, $DALI_SHA)"
 else
-  # membrane self-test (synthetic data only, well under a second)
+  # membrane self-test: synthetic data in throw-away workspaces, about 20-30 s on AFS.
+  # DALI_SKIP_SELFTEST=1 skips it (run it later: python3 .dali/membrane/tests/selftest.py).
   SELFTEST="not run"
-  if [ -f "$WORKSPACE/.dali/membrane/tests/selftest.py" ] && command -v python3 >/dev/null 2>&1; then
-    st_out="$(python3 "$WORKSPACE/.dali/membrane/tests/selftest.py" 2>&1 || true)"
+  if [ -n "${DALI_SKIP_SELFTEST:-}" ]; then
+    SELFTEST="skipped (DALI_SKIP_SELFTEST)"
+  elif [ -f "$WORKSPACE/.dali/membrane/tests/selftest.py" ] && command -v python3 >/dev/null 2>&1; then
+    log "membrane self-test (synthetic data, ~20-30 s; DALI_SKIP_SELFTEST=1 skips it) ..."
+    st_t0=$SECONDS
+    # a clean HOME: no account-local membrane state can interfere with the synthetic checks
+    st_home="$(mktemp -d)"
+    st_out="$(HOME="$st_home" python3 "$WORKSPACE/.dali/membrane/tests/selftest.py" 2>&1 || true)"
+    rm -rf "$st_home"
     st_sum="$(printf '%s\n' "$st_out" | grep -Eo '[0-9]+/[0-9]+ passed' | tail -1 || true)"
     SELFTEST="${st_sum:-FAILED (run: python3 .dali/membrane/tests/selftest.py)}"
+    log "membrane self-test: $SELFTEST in $((SECONDS - st_t0)) s"
   fi
   n_skills=0
   for d in "$REPO"/skills/*/; do case "$d" in */_template/) continue ;; esac; [ -f "$d/SKILL.md" ] && n_skills=$((n_skills + 1)); done
+  write_install_json
+  suggest_gitignore
   banner
 fi

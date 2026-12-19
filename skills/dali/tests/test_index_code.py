@@ -142,6 +142,14 @@ class IndexCodeTest(unittest.TestCase):
         self.assertGreater(m["edges_by_tag"]["static"], 0)
         run(["check", self.out, out, merged], self.ws)
 
+    def test_upstream_carriers(self):
+        r = run(["upstream", self.out, "out/fit_2024.root", "--json"], self.ws)
+        ups = {u["path"] for u in json.loads(r.stdout)["upstream"]}
+        self.assertIn("out/selected_{year}.root", ups)   # rule input (Snakemake)
+        self.assertIn("data/input_{year}.root", ups)     # two hops up
+        self.assertIn("out/selected.root", ups)          # read by the macro that writes it
+        self.assertNotIn("out/fit_2024.root", ups)
+
     def test_check_rejects_bad_tag(self):
         bad = dict(self.g)
         bad["edges"] = [dict(self.g["edges"][0], edge="guessed")]

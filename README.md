@@ -56,9 +56,9 @@ DALI-basic-harness/
 ├── docs/SETUP.md                          # website-ready setup page (dali-agent.web.cern.ch)
 ├── docs/AUTHORING_A_SKILL.md              # how to write a subtask skill that plugs into the dali orchestrator
 ├── membrane/                              # the toolkit the membrane skill drives (stdlib Python)
-│   ├── bin/{check,filter,tail}.py         # gate a read / sanitize a quote / tail a log
+│   ├── bin/membrane_{check,filter,tail,view,index}.py  # gate / sanitize / tail / verdicts on protected results / value index
 │   ├── config/*.patterns, *.txt           # allowlist + pseudonymization + secret patterns
-│   └── tests/selftest.py                  # 18 checks, synthetic data only
+│   └── tests/selftest.py                  # 187 checks, synthetic data only (~20-30 s)
 ├── sandbox/                               # OS-level execution boundary (bubblewrap)
 │   ├── bin/sandbox_run.sh                 # run EXECUTE-phase code confined
 │   └── config/deny-paths.txt              # workspace paths hidden from sandboxed code
@@ -69,7 +69,7 @@ Everything under `skills/` is markdown-only, except three small Python
 scripts: `dali/scripts/index_code.py` (code indexer, installed to `.dali/bin/`),
 `pipeline-dag-site/dag_site.py` and `build-rag/scripts/build_rag.py`. `membrane/` ships
 code too, because a security boundary that is only described cannot be
-enforced: three stdlib scripts, no dependencies, no install. If you want the
+enforced: a few stdlib scripts, no dependencies, no install. If you want the
 markdown-only experience, read `skills/membrane/SKILL.md` and treat the scripts
 as a reference implementation.
 
@@ -294,7 +294,7 @@ MCP: merge `.dali/mcp/vscode.json` via the MCP extension / settings.
 ### Verify the install (any IDE)
 
 ```bash
-python3 .dali/membrane/tests/selftest.py        # 18 checks, synthetic data
+python3 .dali/membrane/tests/selftest.py        # 187 checks, synthetic data
 sandbox/bin/sandbox_run.sh --workspace "$PWD" --timeout 60 -- echo confined
 ```
 
@@ -380,7 +380,7 @@ WS=/path/to/your/analysis/workspace
 python3 $MEM/bin/membrane_check.py --workspace $WS validation/tables.md   # gate a read
 python3 $MEM/bin/membrane_filter.py --workspace $WS < results.yaml         # sanitize a quote
 python3 $MEM/bin/membrane_tail.py --workspace $WS -n 20 logs/run.log       # safe log tail
-python3 $MEM/tests/selftest.py                                            # 18 checks
+python3 $MEM/tests/selftest.py                                            # 187 checks
 ```
 
 Only declared aggregate outputs cross; raw data, credentials and the

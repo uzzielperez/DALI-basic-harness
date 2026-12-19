@@ -77,6 +77,7 @@ Raw event data (`tuple/**`, `*.root`, `*.dst`, `*.ndst`, `*.h5`, `*.parquet`,
 | symptom | remedy |
 |---|---|
 | gate denies a legitimate output file | add its directory to `approved-crossings.txt` above the `!` lines; re-gate |
+| gate denies a file as "protected" that the agents need in full | the HUMAN may list it in `.dali/membrane/exempt-protected.txt` (one literal file name per line, wildcards only in middle directories); it must also be in the allowlist. Agents never write that file and never ask for an exemption in order to read a result |
 | filter leaks a literal path/label | add a rule to `pseudonymize.patterns` (experiment-specific above generic), re-run selftest |
 | filter exits 3 on a clean log | a pattern is too greedy (usually the long base64/hex rule); narrow it, re-run selftest |
 | tokens unreadable across sessions | mapping is per-workspace; reuse the same `$WS` so `.deid/mapping.tsv` persists |

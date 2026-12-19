@@ -14,22 +14,28 @@ One tab per configuration (for example one per data-taking year plus a combinati
 The script is meant to run as a step of the pipeline itself (no AI in the loop), so that results of a
 blind analysis go from the outputs into the page without an agent seeing them.
 
-usage: dag_site.py --config site.yaml --out DIR [--repo ROOT] [--format html|markdown]
+usage: dag_site.py --config site.yaml --out DIR [--repo ROOT] [--format html|markdown] [--snakemake CMD]
   --format html      (default) DIR/index.html, one tab per configuration (needs graphviz `dot`)
   --format markdown  DIR/README.md + DIR/<tab>.md: a Mermaid DAG, a results table, one section per
                      rule with its outputs and its plots linked by relative path into the repository
                      (images are not copied). Same blinding rule: hidden values are never read.
+  --snakemake CMD    the snakemake to query (default: `snakemake` on PATH, else `python3 -m snakemake`);
+                     use the same one that runs the pipeline.
+Protected files: paths matched by <repo>/.dali/membrane/protected-results.txt (glob:, year:, run:,
+except:) or listed under `protected_files:` in site.yaml are never listed, linked, copied or opened.
 Config format: see SKILL.md next to this file (and the example in example_site.yaml).
-Needs: python3 with PyYAML, snakemake (python3 -m snakemake); graphviz `dot` for html only.
+Needs: python3 with PyYAML, snakemake 7 or 8; graphviz `dot` for html only.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import html
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -44,13 +50,28 @@ STATUS_FILL = {"done": "#e8f5e9", "stale": "#fff3e0", "missing": "#ffebee", "pla
                "partial": "#fffde7"}
 
 
+SNAKEMAKE = None   # argv prefix, set by main() / set_snakemake()
+
+
+def set_snakemake(cmd=None):
+    """The snakemake to query: CMD, else `snakemake` on PATH, else `python3 -m snakemake`."""
+    global SNAKEMAKE
+    if cmd:
+        SNAKEMAKE = shlex.split(cmd)
+    elif shutil.which("snakemake"):
+        SNAKEMAKE = [shutil.which("snakemake")]
+    else:
+        SNAKEMAKE = [sys.executable, "-m", "snakemake"]
+    return SNAKEMAKE
+
+
 def run(cmd, cwd, timeout=600):
     p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     return p.returncode, p.stdout, p.stderr
 
 
 def rule_graph(repo, snakefile, targets, extra):
-    cmd = [sys.executable, "-m", "snakemake", "-s", snakefile, "--rulegraph", "--forceall", *extra, *targets]
+    cmd = [*(SNAKEMAKE or set_snakemake()), "-s", snakefile, "--rulegraph", "--forceall", *extra, *targets]
     rc, out, err = run(cmd, repo)
     if rc != 0:
         raise SystemExit(f"rulegraph failed for {snakefile}:\n{err[-2000:]}")
@@ -62,20 +83,118 @@ def rule_graph(repo, snakefile, targets, extra):
 
 def summary(repo, snakefile, targets, extra):
     """rule -> list of (output, status) from `snakemake --summary` (a dry run, nothing executed)."""
-    cmd = [sys.executable, "-m", "snakemake", "-s", snakefile, "--summary", *extra, *targets]
+    cmd = [*(SNAKEMAKE or set_snakemake()), "-s", snakefile, "--summary", *extra, *targets]
     rc, out, err = run(cmd, repo)
     if rc != 0:
         raise SystemExit(f"summary failed for {snakefile}:\n{err[-2000:]}")
+    return parse_summary(out)
+
+
+def parse_summary(text):
+    """Parse `snakemake --summary` by its header (snakemake 7 has a version column, 8 does not)."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    head = next((i for i, l in enumerate(lines) if l.split("\t")[0].strip() == "output_file"), None)
+    if head is None:
+        raise SystemExit("snakemake --summary: no header line (output_file ...) found")
+    cols = [c.strip() for c in lines[head].split("\t")]
+    try:
+        ix = {k: cols.index(k) for k in ("output_file", "rule", "status", "plan")}
+    except ValueError as exc:
+        raise SystemExit(f"snakemake --summary: unexpected header {cols}: {exc}")
     per = {}
-    for line in out.splitlines()[1:]:
+    for line in lines[head + 1:]:
         f = line.split("\t")
-        if len(f) < 7:
-            continue
-        path, rule, status, plan = f[0], f[2], f[5], f[6]
-        st = "missing" if "missing" in status else ("stale" if plan.strip() not in ("", "no update") else "done")
+        if len(f) < len(cols):
+            f += [""] * (len(cols) - len(f))
+        path, rule = f[ix["output_file"]], f[ix["rule"]]
+        status, plan = f[ix["status"]].strip().lower(), f[ix["plan"]].strip().lower()
+        if "missing" in status:
+            st = "missing"
+        elif plan not in ("", "no update", "-"):
+            st = "stale"
+        else:
+            st = "done"
         per.setdefault(rule, []).append((path, st))
     return per
 
+
+def dag_status(nodes, edges, per, planned):
+    """Status per rule. A rule without outputs (e.g. `all`) takes the worst status of its inputs."""
+    if planned:
+        return {n: "planned" for n in nodes}
+    status = {n: rule_status(per[n]) for n in nodes if per.get(n)}
+    rank = {"missing": 4, "stale": 3, "partial": 2, "done": 1, "planned": 0}
+    preds = {}
+    for a, b in edges:
+        preds.setdefault(b, []).append(a)
+
+    def get(n, seen=()):
+        if n in status:
+            return status[n]
+        ups = [get(u, seen + (n,)) for u in preds.get(n, []) if u not in seen]
+        st = max(ups, key=lambda x: rank[x]) if ups else "done"
+        status[n] = st
+        return st
+    for n in nodes:
+        get(n)
+    return status
+
+
+# ------------------------------------------------------------------ protected files
+class Protected:
+    """Paths the page must never list, link, copy or open.
+
+    Sources: <repo>/.dali/membrane/protected-results.txt (glob:/plain globs, year:, run:, except:;
+    root: and public: are not scopes) and `protected_files:` in site.yaml (globs)."""
+
+    def __init__(self, repo, extra=()):
+        self.globs, self.years, self.runs, self.excepts = list(extra), [], [], []
+        f = Path(repo) / ".dali" / "membrane" / "protected-results.txt"
+        if f.exists():
+            for raw in f.read_text().splitlines():
+                line = raw.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                kind, _, val = line.partition(":")
+                kind, val = kind.strip().lower(), val.strip()
+                if kind in ("glob", "year", "run", "except", "public", "root") and val:
+                    {"glob": self.globs, "year": self.years, "run": self.runs,
+                     "except": self.excepts}.get(kind, []).append(val)
+                elif ":" not in line:
+                    self.globs.append(line)
+
+    def __bool__(self):
+        return bool(self.globs or self.years or self.runs)
+
+    def match(self, rel):
+        rel = str(rel).replace("\\", "/")
+        while rel.startswith("./"):
+            rel = rel[2:]
+        for g in self.globs:
+            g = g.rstrip("/")
+            if fnmatch.fnmatch(rel, g) or rel.startswith(g + "/") or fnmatch.fnmatch(rel, g + "/*"):
+                return True
+        if any(fnmatch.fnmatch(rel, e) for e in self.excepts):
+            return False
+        if any(re.search(r"(?<!\d)%s(?!\d)" % re.escape(y), rel) for y in self.years):
+            return True
+        parts = rel.split("/")
+        return any(fnmatch.fnmatch(p, "*%s*" % r) for r in self.runs for p in parts)
+
+
+def filter_outputs(per, prot):
+    """Drop protected outputs from the per-rule lists; return (per, hidden counts per rule)."""
+    if not prot:
+        return per, {}
+    kept, hidden = {}, {}
+    for rule, outs in per.items():
+        k = [(p, st) for p, st in outs if not prot.match(p)]
+        if len(k) != len(outs):
+            hidden[rule] = len(outs) - len(k)
+        kept[rule] = k
+        if not k and outs:   # keep the status, not the path
+            kept[rule] = [(None, rule_status(outs))]
+    return kept, hidden
 
 def rule_status(outs):
     if not outs:
@@ -164,6 +283,7 @@ var h=a.getAttribute('href')||a.getAttribute('xlink:href')||'';if(h.charAt(0)===
 
 def build(cfg, repo, out):
     out.mkdir(parents=True, exist_ok=True)
+    prot = Protected(repo, cfg.get("protected_files", []))
     blinding = cfg.get("blinding", {})
     hidden = set(blinding.get("hidden_keys", []))
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -187,25 +307,14 @@ def build(cfg, repo, out):
         if res:
             rows = []
             for r in res:
-                key = r["key"]
-                f = repo / r["file"] if r.get("file") else None
-                if blind and (key in hidden or r.get("blind")):
-                    val = "<span class='blinded'>blinded</span>"
-                elif f is None or not f.exists():
-                    val = "<em>not yet produced</em>"
-                else:
-                    d = json.loads(f.read_text())
-                    try:
-                        v = get_key(d, key)
-                        val = fmt(v, r.get("digits", 4))
-                        if r.get("err"):
-                            val += " ± " + fmt(get_key(d, r["err"]), r.get("digits", 4))
-                    except (KeyError, IndexError, ValueError, TypeError):
-                        val = "<em>missing in output</em>"
-                rows.append(f"<tr><td>{E(r['label'])}</td><td>{val}</td><td><code>{E(r.get('file', ''))}</code></td></tr>")
+                state, txt = result_value(r, repo, blind, hidden, prot)
+                val = (f"<span class='blinded'>{E(txt)}</span>" if state in ("blinded", "protected")
+                       else E(txt) if state == "value" else f"<em>{E(txt)}</em>")
+                src = "(protected)" if state == "protected" else r.get("file", "")
+                rows.append(f"<tr><td>{E(r['label'])}</td><td>{val}</td><td><code>{E(src)}</code></td></tr>")
             s.append("<div class='card'><h3>Results</h3><table><tr><th>quantity</th><th>value</th><th>from</th></tr>"
                      + "".join(rows) + "</table></div>")
-        if tab.get("embed"):
+        if tab.get("embed") and not prot.match(tab["embed"]):
             src = repo / tab["embed"]
             dst = out / tid
             if src.is_dir():
@@ -220,7 +329,8 @@ def build(cfg, repo, out):
             nodes, edges = rule_graph(repo, sf, targets, extra)
             docs = rule_docs((repo / sf).read_text())
             per = {} if planned else summary(repo, sf, targets, extra)
-            status = {n: ("planned" if planned else rule_status(per.get(n, []))) for n in nodes}
+            status = dag_status(nodes, edges, per, planned)
+            per, nhidden = filter_outputs(per, prot)
             counts = {k: sum(1 for v in status.values() if v == k) for k in STATUS_COLOUR}
             legend = "".join(f"<span style='color:{STATUS_COLOUR[k]}'>■ {k} ({counts[k]})</span>"
                              for k in STATUS_COLOUR if counts[k])
@@ -234,12 +344,16 @@ def build(cfg, repo, out):
                 st = status[n]
                 outs = per.get(n, [])
                 ol = "".join(f"<li><code>{E(p)}</code> <span style='color:{STATUS_COLOUR[o]}'>{o}</span></li>"
-                             for p, o in outs[:12])
+                             for p, o in outs[:12] if p is not None)
+                if nhidden.get(n):
+                    ol += f"<li><em>{nhidden[n]} protected output(s), not listed</em></li>"
                 more = f"<li>… {len(outs) - 12} more</li>" if len(outs) > 12 else ""
                 imgs = ""
                 for pth in plots.get(n, []):
                     src = repo / pth
-                    if src.exists():
+                    if prot.match(pth):
+                        imgs += "<p><em>plot protected, not shown</em></p>"
+                    elif src.exists():
                         dst = out / "plots" / tid / src.name
                         dst.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(src, dst)
@@ -281,10 +395,13 @@ def build(cfg, repo, out):
     return out / "index.html"
 
 
-def result_value(r, repo, blind, hidden):
-    """(state, text) for one results row; state in blinded | not_produced | missing | value.
-    A blinded value is decided before its file is opened, so it never passes through this script."""
+def result_value(r, repo, blind, hidden, prot=None):
+    """(state, text) for one results row; state in protected | blinded | not_produced | missing | value.
+    Protected and blinded rows are decided before the file is opened, so their values never pass
+    through this script."""
     key = r["key"]
+    if prot is not None and r.get("file") and prot.match(r["file"]):
+        return "protected", "protected"
     if blind and (key in hidden or r.get("blind")):
         return "blinded", "blinded"
     f = repo / r["file"] if r.get("file") else None
@@ -311,6 +428,7 @@ def _mermaid_id(n):
 def build_markdown(cfg, repo, out):
     """docs/pipeline/<tab>.md per tab + README.md index. Plots are linked, not copied."""
     out.mkdir(parents=True, exist_ok=True)
+    prot = Protected(repo, cfg.get("protected_files", []))
     blinding = cfg.get("blinding", {})
     hidden = set(blinding.get("hidden_keys", []))
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -330,9 +448,10 @@ def build_markdown(cfg, repo, out):
         if res:
             md += ["## Results", "", "| quantity | value | from |", "|---|---|---|"]
             for r in res:
-                state, txt = result_value(r, repo, blind, hidden)
-                txt = f"**{txt}**" if state == "blinded" else (txt if state == "value" else f"_{txt}_")
-                md.append(f"| {_md(r['label'])} | {_md(txt)} | `{_md(r.get('file', ''))}` |")
+                state, txt = result_value(r, repo, blind, hidden, prot)
+                txt = f"**{txt}**" if state in ("blinded", "protected") else (txt if state == "value" else f"_{txt}_")
+                src = "(protected)" if state == "protected" else r.get("file", "")
+                md.append(f"| {_md(r['label'])} | {_md(txt)} | `{_md(src)}` |")
             md.append("")
         counts = {}
         if tab.get("snakefile"):
@@ -342,7 +461,8 @@ def build_markdown(cfg, repo, out):
             nodes, edges = rule_graph(repo, sf, targets, extra)
             docs = rule_docs((repo / sf).read_text())
             per = {} if planned else summary(repo, sf, targets, extra)
-            status = {n: ("planned" if planned else rule_status(per.get(n, []))) for n in nodes}
+            status = dag_status(nodes, edges, per, planned)
+            per, nhidden = filter_outputs(per, prot)
             counts = {k: sum(1 for v in status.values() if v == k) for k in STATUS_COLOUR}
             md += [f"## {tab.get('dag_title', 'Pipeline DAG')}", "",
                    f"Rule graph of `{sf}` (targets: {' '.join(targets)}). "
@@ -363,13 +483,19 @@ def build_markdown(cfg, repo, out):
                 if docs.get(n):
                     md += [docs[n], ""]
                 outs = per.get(n, [])
-                for pth, st in outs[:12]:
+                listed = [(pth, st) for pth, st in outs if pth is not None]
+                for pth, st in listed[:12]:
                     md.append(f"- `{pth}`: {st}")
-                if len(outs) > 12:
-                    md.append(f"- ... {len(outs) - 12} more")
-                if outs:
+                if len(listed) > 12:
+                    md.append(f"- ... {len(listed) - 12} more")
+                if nhidden.get(n):
+                    md.append(f"- _{nhidden[n]} protected output(s), not listed_")
+                if listed or nhidden.get(n):
                     md.append("")
                 for pth in plots.get(n, []):
+                    if prot.match(pth):
+                        md += ["_plot protected, not shown_", ""]
+                        continue
                     src = repo / pth
                     rel = Path(os.path.relpath(src, out.resolve())).as_posix()
                     md += ([f"![{src.name}]({rel})", ""] if src.exists() else [f"_plot not yet produced: `{pth}`_", ""])
@@ -400,7 +526,10 @@ def main(argv=None):
     ap.add_argument("--repo", type=Path, default=Path("."))
     ap.add_argument("--format", choices=("html", "markdown"), default="html",
                     help="html: tabbed site (index.html); markdown: README.md + <tab>.md with linked plots")
+    ap.add_argument("--snakemake", metavar="CMD",
+                    help="snakemake command to query (default: `snakemake` on PATH, else python3 -m snakemake)")
     a = ap.parse_args(argv)
+    set_snakemake(a.snakemake)
     cfg = yaml.safe_load(a.config.read_text())
     if a.format == "markdown":
         for p in build_markdown(cfg, a.repo.resolve(), a.out):

@@ -20,6 +20,11 @@ Subcommands
   index_code.py merge GRAPH [GRAPH ...] -o state/code_graph.merged.json
       Union of several graph documents (e.g. code graph + trace edges).
 
+  index_code.py upstream GRAPH TARGET [TARGET ...] [--depth N] [--json]
+      Files and Snakemake artifacts upstream of TARGET (the inputs of the rule
+      or script that writes it, transitively): candidates that carry the same
+      numbers as a blind output. Used to propose membrane entries.
+
   index_code.py check GRAPH [GRAPH ...]
       Structural validation against schema version SCHEMA_VERSION
       (no third-party dependency; exit 1 on the first invalid file).
@@ -915,6 +920,86 @@ def validate(d):
     return errs[:50]
 
 
+def upstream_of(doc, target, depth=0):
+    """Paths upstream of TARGET that may carry the same numbers.
+
+    Walks the graph backwards: a file or artifact <- the rule or script that
+    writes it <- the files and artifacts that rule or script reads. Returns
+    [(path, hops, via)] sorted by hops; depth 0 means no limit."""
+    by_tgt = defaultdict(list)
+    for e in doc["edges"]:
+        by_tgt[e["target"]].append(e)
+    nodes = {n["id"]: n for n in doc["nodes"]}
+
+    def matches(n):
+        if n["id"] == target or n.get("path") == target and n["kind"] in ("data", "external", "file"):
+            return True
+        if n["kind"] == "artifact":
+            pat = n["id"][len("artifact:"):]
+            return pat == target or (bool(WILDCARD.search(pat)) and bool(_wild_regex(pat).fullmatch(target)))
+        return False
+
+    start = [i for i, n in nodes.items() if matches(n)]
+    seen = set(start)
+    frontier = [(i, 0) for i in start]
+    found = {}
+    while frontier:
+        nid, hops = frontier.pop(0)
+        if depth and hops >= depth:
+            continue
+        for e in by_tgt.get(nid, []):
+            if e["kind"] not in ("rule_output", "writes", "matches_pattern"):
+                continue
+            prod = e["source"]
+            for e2 in by_tgt.get(prod, []):
+                if e2["kind"] not in ("rule_input", "reads"):
+                    continue
+                if e2["kind"] == "rule_input" and e2["target"] != prod:
+                    continue
+                src = e2["source"]
+                if src in seen:
+                    continue
+                n = nodes.get(src, {})
+                if n.get("kind") not in ("data", "external", "artifact", "file"):
+                    continue
+                seen.add(src)
+                path = src[len("artifact:"):] if src.startswith("artifact:") else src
+                found.setdefault(path, (hops + 1, prod))
+                frontier.append((src, hops + 1))
+        # reads edges point from a script to the data it reads: follow scripts that write nid
+        for e in by_tgt.get(nid, []):
+            if e["kind"] == "writes":
+                for e2 in doc["edges"]:
+                    if e2["source"] == e["source"] and e2["kind"] == "reads" and e2["target"] not in seen:
+                        n = nodes.get(e2["target"], {})
+                        if n.get("kind") in ("data", "external", "file"):
+                            seen.add(e2["target"])
+                            found.setdefault(e2["target"], (hops + 1, e["source"]))
+                            frontier.append((e2["target"], hops + 1))
+    return sorted(((p, h, v) for p, (h, v) in found.items()), key=lambda x: (x[1], x[0]))
+
+
+def cmd_upstream(args):
+    with open(args.graph) as fh:
+        doc = json.load(fh)
+    errs = validate(doc)
+    if errs:
+        print(f"error: {args.graph}: {errs[0]}", file=sys.stderr)
+        return 1
+    rc = 0
+    for t in args.targets:
+        res = upstream_of(doc, t, args.depth)
+        if args.json:
+            print(json.dumps({"target": t, "upstream": [{"path": p, "hops": h, "via": v} for p, h, v in res]}))
+            continue
+        print(f"{t}:")
+        if not res:
+            print("  (nothing upstream in the graph)")
+        for p, h, v in res:
+            print(f"  {p}\t{h} hop(s), via {v}")
+    return rc
+
+
 def cmd_check(args):
     rc = 0
     for g in args.graphs:
@@ -954,6 +1039,12 @@ def build_parser():
     m.add_argument("graphs", nargs="+")
     m.add_argument("-o", "--out", required=True)
     m.set_defaults(func=cmd_merge)
+    u = sub.add_parser("upstream", help="files upstream of a target that may carry the same numbers")
+    u.add_argument("graph", help="state/code_graph.json")
+    u.add_argument("targets", nargs="+", help="workspace-relative output paths")
+    u.add_argument("--depth", type=int, default=0, help="max hops (0 = no limit)")
+    u.add_argument("--json", action="store_true")
+    u.set_defaults(func=cmd_upstream)
     c = sub.add_parser("check", help="validate graph documents against the schema")
     c.add_argument("graphs", nargs="+")
     c.set_defaults(func=cmd_check)
@@ -962,7 +1053,7 @@ def build_parser():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if not argv or (argv[0] not in ("scan", "trace", "merge", "check", "-h", "--help", "--version")):
+    if not argv or (argv[0] not in ("scan", "trace", "merge", "check", "upstream", "-h", "--help", "--version")):
         argv = ["scan"] + argv
     args = build_parser().parse_args(argv)
     return args.func(args)
