@@ -172,6 +172,39 @@ install_agents() { # install_agents <ide>
   esac
 }
 
+# specialist agents bundled with a skill: skills/<name>/agent.md -> callable agent <name>
+skill_agents_dir() { # skill_agents_dir <ide> -> echoes dest dir, or empty if unsupported
+  case "$1" in
+    claude-code) if [ "$SCOPE" = user ]; then echo "$HOME/.claude/agents"; else echo "$WORKSPACE/.claude/agents"; fi ;;
+    opencode)    if [ "$SCOPE" = user ]; then echo "$HOME/.config/opencode/agent"; else echo "$WORKSPACE/.opencode/agent"; fi ;;
+  esac
+}
+
+install_skill_agents() { # install_skill_agents <ide>
+  local dir f name
+  dir="$(skill_agents_dir "$1")"; [ -n "$dir" ] || return 0
+  for f in "$REPO"/skills/*/agent.md; do
+    [ -f "$f" ] || continue
+    name="$(basename "$(dirname "$f")")"
+    case "$1" in
+      claude-code) run "mkdir -p '$dir' && cp '$f' '$dir/$name.md'" ;;
+      # opencode: drop the Claude-only 'tools:' line, mark as subagent
+      opencode)    run "mkdir -p '$dir' && sed -e '/^tools:/d' -e '0,/^description:/s//mode: subagent\\ndescription:/' '$f' > '$dir/$name.md'" ;;
+    esac
+    log "specialist agent -> $dir/$name.md"
+  done
+}
+
+uninstall_skill_agents() { # uninstall_skill_agents <ide>
+  local dir f name
+  dir="$(skill_agents_dir "$1")"; [ -n "$dir" ] || return 0
+  for f in "$REPO"/skills/*/agent.md; do
+    [ -f "$f" ] || continue
+    name="$(basename "$(dirname "$f")")"
+    run "rm -f '$dir/$name.md'"
+  done
+}
+
 strip_agent_block() { # strip_agent_block <file> — remove files we installed
   local f="$1"; [ -f "$f" ] || return 0
   if grep -qF "$AGENT_BEGIN" "$f"; then rm -f "$f"; log "removed callable agent $f"; fi
@@ -320,12 +353,14 @@ install_ide() {
        ;;
   esac
   install_agents "$ide"
+  install_skill_agents "$ide"
   mcp_snippet "$ide"
 }
 
 uninstall_ide() {
   local ide="$1"
   log "uninstalling DALI harness for: $ide"
+  uninstall_skill_agents "$ide"
   case "$ide" in
     opencode)
       run "rm -rf '$HOME/.config/opencode/skill/dali' '$WORKSPACE/.opencode/skill'"

@@ -15,11 +15,14 @@ and skill templates you can adapt to any analysis pipeline.
 ```
 DALI-basic-harness/
 ├── skills/
+│   ├── dali/SKILL.md                      # the orchestrator; scripts/index_code.py = code indexer (`index` stage)
 │   ├── harness-tutorial/SKILL.md          # the core: how the gated harness works end to end
 │   ├── _template/SKILL.md                 # copy + rename to write your own subtask skill (see docs/AUTHORING_A_SKILL.md)
 │   ├── cms-higgs-opendata/SKILL.md        # worked example: CMS open-data Higgs replication
 │   ├── ap-starterkit-execution/SKILL.md   # worked example: LHCb Analysis Productions starterkit
 │   ├── pipeline-checker/SKILL.md          # audit a draft vs repo -> missing-results matrix + run map
+│   ├── pipeline-dag-site/                 # per-slice (year/configuration) clickable pipeline site + agent
+│   ├── pipeline-investigator/             # check one table/plot of that site -> investigation notebook + agent
 │   ├── timekeeper/SKILL.md                # long-horizon planning + 80/20 priority recall
 │   ├── research-hedge/SKILL.md            # literature sweep + JEV EV-triage of research directions (+ optional RAG brain & UI)
 │   ├── idea-board/SKILL.md                # research ideas -> markdown kanban (Obsidian/CodiMD) + optional private HTML
@@ -43,8 +46,10 @@ DALI-basic-harness/
 └── plugins/membrane-preflight.js          # optional: ask at session start whether to arm it
 ```
 
-Everything under `skills/` is markdown-only. `membrane/` is the one part that
-ships code, because a security boundary that is only described cannot be
+Everything under `skills/` is markdown-only, except three small Python
+scripts: `dali/scripts/index_code.py` (code indexer, installed to `.dali/bin/`),
+`pipeline-dag-site/dag_site.py` and `build-rag/scripts/build_rag.py`. `membrane/` ships
+code too, because a security boundary that is only described cannot be
 enforced: three stdlib scripts, no dependencies, no install. If you want the
 markdown-only experience, read `skills/membrane/SKILL.md` and treat the scripts
 as a reference implementation.

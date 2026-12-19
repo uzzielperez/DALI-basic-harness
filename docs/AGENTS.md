@@ -131,9 +131,17 @@ for each pipeline step.
 | `dali-agent` / `dali` | The primary workspace orchestrator described above: owns the DAG, the stages and the gated loop; morphs by loading skills. | Installed as the top-level agent — you talk to it, you do not launch it as a subagent. |
 | `explore` | Fast codebase exploration: find files by pattern, locate a definition or endpoint, answer "how does X work" and "where is Y implemented". | Any read-only question about an unfamiliar repo that would otherwise fill your context with grep output. |
 | `general` | General-purpose multi-step worker: an independently completable unit of work, or deep multi-step research. | Parallelizable fan-out (several independent items at once) and tasks that need many steps but only a short answer. |
+| `pipeline-dag-site` | Builds a per-slice clickable pipeline site from Snakemake workflows: one tab per slice (data-taking year or configuration) plus a combination, the rule graph as an SVG whose boxes open a card per rule (status, outputs, plots inline), a results table, and for blind analyses the blinding status and unblinding conditions (blind values are never read). Skill + agent: `skills/pipeline-dag-site/`. Worked example (published data): <https://lb2lg.web.cern.ch/docs/replicate_2016/index.html>. | "make a DAG site", "pipeline website per year", "show the pipeline status". |
+| `pipeline-investigator` | Takes ONE table or plot from such a site, checks it against the rule that produced it (freshness, reproducible, fit health, sanity, gates, regression) and writes a notebook plus `.py` twin that rebuilds it with the knobs to investigate. Never edits the pipeline; blinds protected items by default. Skill + agent: `skills/pipeline-investigator/`. | "check this plot", "why does this table look wrong", "give me a notebook for this rule". |
 
 The list is **extensible** — `explore` and `general` are the built-ins, the others
 are files anyone can add. The mechanism is exactly the one below.
+
+Specialist agents ship inside their skill as `skills/<name>/agent.md`.
+`install.sh` installs each one as a callable agent named after the skill:
+`.claude/agents/<name>.md` (Claude Code, project scope; `~/.claude/agents/`
+with `--scope user`) and `.opencode/agent/<name>.md` (opencode). Other IDEs
+get the skill, whose `SKILL.md` says how to run the same procedure inline.
 
 *Site maintainers:* the publisher that maintains this site is a
 maintainer-local agent (it carries this workspace's EOS paths and publish

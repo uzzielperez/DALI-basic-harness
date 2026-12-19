@@ -1,0 +1,41 @@
+title: 'Example analysis: pipeline DAG'
+subtitle: One tab per year and a combination.
+access_note: Project members only (GitLab Pages, CERN SSO).
+blinding:
+  hidden_keys:
+  - br
+  - n_sig
+  blind_text: Central values of the signal yield and branching fraction are hidden.
+  unblinding:
+    trigger: The review committee approves unblinding of the frozen analysis (a git
+      tag); then the analyst unblinds.
+    preconditions:
+    - name: Review sign-off
+      status: open
+      text: Approval quoted in the unblinding record.
+    - name: Frozen analysis
+      status: open
+      text: Selection, fit, systematics frozen and tagged.
+tabs:
+- id: '2017'
+  label: '2017'
+  blind: true
+  snakefile: workflow/Snakefile
+  snakemake_args:
+  - --config
+  - year=2017
+  results:
+  - label: BR
+    file: out/2017/result.json
+    key: br
+  - label: N_norm
+    file: out/2017/result.json
+    key: n_norm.0
+    err: n_norm.1
+- id: combined
+  label: All combined
+  blind: true
+  planned: true
+  snakefile: workflow/Snakefile
+  targets:
+  - combine
