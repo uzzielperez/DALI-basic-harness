@@ -1,6 +1,6 @@
 ---
 name: pipeline-dag-site
-description: Builds a tabbed, clickable pipeline-DAG website from Snakemake workflows — one tab per configuration (e.g. per data-taking year plus a combination), each with the rule graph as an SVG whose boxes link to a card per rule (docstring, outputs and their status from `snakemake --summary`, plots inline), a results table read from JSON outputs, an optional embedded hand-written report, and for blind analyses the blinding status plus the unblinding trigger and preconditions. Blind values are never read by the builder. Publishes to GitLab Pages restricted to project members (CERN SSO). Use when the user says "DAG site", "pipeline website", "trackable DAG", "per-year tabs", "GitLab Pages behind SSO", "show the pipeline status", or wants a site patterned after a step-by-step pipeline page.
+description: Builds a tabbed, clickable pipeline-DAG website from Snakemake workflows — one tab per configuration (e.g. per data-taking year plus a combination), each with the rule graph as an SVG whose boxes link to a card per rule (docstring, outputs and their status from `snakemake --summary`, plots inline), a results table read from JSON outputs, an optional embedded hand-written report, and for blind analyses the blinding status plus the unblinding trigger and preconditions. Blind values are never read by the builder. Publishes to GitLab Pages or CERN WebEOS restricted by CERN SSO, or writes plain markdown (`--format markdown`) with relative links to the plots. Use when the user says "DAG site", "pipeline website", "trackable DAG", "per-year tabs", "GitLab Pages behind SSO", "show the pipeline status", or wants a site patterned after a step-by-step pipeline page.
 ---
 
 # Pipeline DAG site
@@ -81,6 +81,18 @@ rule site:
     shell: "python3 scripts/dag_site.py --config site.yaml --out docs/site --repo ."
 ```
 
+### Markdown instead of a website (`--format markdown`)
+
+```bash
+python3 dag_site.py --config site.yaml --out docs/pipeline --repo . --format markdown
+```
+Writes `docs/pipeline/README.md` (one row per tab), `docs/pipeline/<tab>.md` (the DAG as a Mermaid
+diagram, which GitLab and GitHub render, the results table, one section per rule with its outputs and
+status, and its plots as images linked by **relative path into the repository**: nothing is copied) and
+`docs/pipeline/unblinding.md`. Same config, same blinding rule: a hidden key on a blind tab is written as
+**blinded** and its file is never opened. Graphviz is not needed for this format. Tests:
+`python3 tests/test_markdown_export.py` (Snakemake is stubbed).
+
 ## 3. Publish on GitLab Pages behind SSO (project members only)
 
 1. **The human, once:** GitLab project → *Settings → General → Visibility, project features,
@@ -92,6 +104,20 @@ rule site:
    site is built where the outputs are and committed), merge to the default branch, and the human checks
    *Deploy → Pages* for the URL and opens it logged in and logged out (logged out must be refused).
 
+## 3b. Publish on CERN WebEOS (alternative to GitLab Pages)
+
+1. **Folder.** Pick an EOS folder for the site, e.g. `/eos/user/<u>/<username>/www/<site>/` or a project
+   space. Build into it: `python3 dag_site.py --config site.yaml --out <that folder>/pipeline --repo .`
+   (or build locally and copy the folder).
+2. **The human, once:** in the CERN Web Services portal create a new site of type *EOS folder*, give the
+   site name and the folder path. Give the WebEOS service read access to the folder (in CERNBox share it
+   with the `a:wwweos` account as viewer), as the portal's instructions say.
+3. **Access control:** for unpublished results, restrict the site in the portal (*Authorization*) to an
+   e-group or a list of people before the first copy; check logged out that access is refused. Public
+   access only for published results.
+4. Rebuild after every pipeline run (make the build a Snakemake rule); the site serves the new files
+   at once, with no CI step.
+
 ## 4. Test the builder without seeing real numbers
 
 Make a throw-away workflow with a fake `result.json` holding a planted value, one blind and one open tab,
@@ -100,5 +126,5 @@ rule cards. A ten-line Snakefile is enough.
 
 ## 5. Report
 
-Tell the human: the config path, the built folder, which tabs are blind and what they hide, the CI change,
+Tell the human: the config path, the built folder (or `docs/pipeline/` for markdown), which tabs are blind and what they hide, the CI change,
 whether Pages access control is confirmed, and the URL once deployed.

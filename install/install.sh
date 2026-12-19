@@ -2,6 +2,7 @@
 # DALI harness installer — one command per IDE, like Cloudflare's agent-setup pages.
 #
 #   ./install.sh --ide cursor|claude-code|codex|copilot|vscode|vibe|opencode|all [--workspace DIR] [--scope user|project] [--dry-run] [--uninstall] [--check]
+#   ./install.sh --version
 #
 # What it does for every target (identical content, IDE-specific paths):
 #   - copies skills/            -> the target's skills directory
@@ -33,8 +34,18 @@ usage() {
   exit "${1:-0}"
 }
 
-log()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33mwarn:\033[0m %s\n' "$*" >&2; }
+# colour only on a terminal and when NO_COLOR is unset (https://no-color.org)
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  C_CYAN=$'\033[1;36m'; C_YEL=$'\033[1;33m'; C_GRN=$'\033[1;32m'; C_OFF=$'\033[0m'
+else
+  C_CYAN=""; C_YEL=""; C_GRN=""; C_OFF=""
+fi
+log()  { printf '%s==>%s %s\n' "$C_CYAN" "$C_OFF" "$*"; }
+warn() { printf '%swarn:%s %s\n' "$C_YEL" "$C_OFF" "$*" >&2; }
+
+DALI_VERSION="$(cat "$REPO/VERSION" 2>/dev/null || echo unknown)"
+DALI_SHA="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo no-git)"
+INSTALLED_AGENTS=""
 run()  { if [ "$DRY" = 1 ]; then printf '    [dry] %s\n' "$*"; else eval "$@"; fi; }
 
 while [ $# -gt 0 ]; do
@@ -45,6 +56,7 @@ while [ $# -gt 0 ]; do
     --dry-run)   DRY=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     --check|--diff) CHECK=1; shift ;;
+    --version|-V) echo "DALI harness $DALI_VERSION ($DALI_SHA)"; exit 0 ;;
     -h|--help)   usage 0 ;;
     *) warn "unknown flag: $1"; usage 1 ;;
   esac
@@ -131,6 +143,7 @@ AGENT_END="<!-- END DALI AGENT BODY -->"
 install_agents() { # install_agents <ide>
   local src="$REPO/install/dali-agent.md"
   if [ ! -f "$src" ]; then warn "no $src — skipping callable agent install"; return; fi
+  case " $INSTALLED_AGENTS " in *" dali "*) ;; *) INSTALLED_AGENTS="$INSTALLED_AGENTS dali" ;; esac
   case "$1" in
     opencode)
       if [ "$SCOPE" = user ]; then
@@ -192,6 +205,7 @@ install_skill_agents() { # install_skill_agents <ide>
       opencode)    run "mkdir -p '$dir' && sed -e '/^tools:/d' -e '0,/^description:/s//mode: subagent\\ndescription:/' '$f' > '$dir/$name.md'" ;;
     esac
     log "specialist agent -> $dir/$name.md"
+    case " $INSTALLED_AGENTS " in *" $name "*) ;; *) INSTALLED_AGENTS="$INSTALLED_AGENTS $name" ;; esac
   done
 }
 
@@ -479,6 +493,47 @@ if [ "$CHECK" = 1 ]; then
   fi
 fi
 
+banner() { # branded success screen; plain ASCII unless stdout is a UTF-8 terminal
+  local tl tr bl br h v utf=0 w=66 line="" i ag ws
+  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in *UTF-8*|*utf8*|*UTF8*|*utf-8*) utf=1 ;; esac
+  if [ -t 1 ] && [ "$utf" = 1 ]; then tl="╭"; tr="╮"; bl="╰"; br="╯"; h="─"; v="│"
+  else tl="+"; tr="+"; bl="+"; br="+"; h="-"; v="|"; fi
+  for ((i = 0; i < w; i++)); do line="$line$h"; done
+  row() { printf '%s %s%-*s%s %s\n' "$v" "$2" $((w - 2)) "$1" "$C_OFF" "$v"; }
+  ag="$(echo $INSTALLED_AGENTS | sed 's/ /, /g')"
+  ws="$WORKSPACE"; [ ${#ws} -gt 50 ] && ws="...${ws: -47}"
+  echo
+  printf '%s%s%s\n' "$tl" "$line" "$tr"
+  row "" ""
+  row '   ____    _    _     ___' "$C_CYAN"
+  row '  |  _ \  / \  | |   |_ _|' "$C_CYAN"
+  row '  | | | |/ _ \ | |    | |' "$C_CYAN"
+  row '  | |_| / ___ \| |___ | |' "$C_CYAN"
+  row '  |____/_/   \_\_____|___|   agent harness' "$C_CYAN"
+  row "" ""
+  row "  Installed successfully." "$C_GRN"
+  row "" ""
+  row "  version    $DALI_VERSION ($DALI_SHA)" ""
+  row "  IDE        $IDE  (scope: $SCOPE)" ""
+  row "  workspace  $ws" ""
+  row "  skills     $n_skills" ""
+  row "  agents     ${ag:-none}" ""
+  row "  membrane   self-test $SELFTEST" ""
+  row "  indexer    .dali/bin/index_code.py" ""
+  row "" ""
+  printf '%s%s%s\n' "$bl" "$line" "$br"
+  cat <<NEXT
+
+Next:
+  1. cd $WORKSPACE && start your agent, then say: setup
+     (it asks two questions: lightweight or +RAG, and how to track the DAG)
+  2. optional MCP servers: $WORKSPACE/.dali/mcp/<ide>.json|toml
+  3. verify the membrane: python3 $WORKSPACE/.dali/membrane/tests/selftest.py
+  4. index your code:     python3 .dali/bin/index_code.py src/ include/ workflow/ -o state/code_graph.json
+  Docs: https://dali-agent.web.cern.ch/easy-setup.html
+NEXT
+}
+
 install_shared
 for i in $IDES; do
   if [ "$UNINSTALL" = 1 ]; then uninstall_ide "$i"; else install_ide "$i"; fi
@@ -487,13 +542,17 @@ done
 if [ "$UNINSTALL" = 1 ]; then
   run "rm -rf '$WORKSPACE/.dali'"
   log "uninstalled (.dali/ removed; re-check no secrets left behind)"
+elif [ "$DRY" = 1 ]; then
+  log "dry run: nothing written (DALI harness $DALI_VERSION, $DALI_SHA)"
 else
-  cat <<EOF
-
-Done. Next:
-  1. cd $WORKSPACE && start your agent, then say: setup
-  2. optional MCP servers: $WORKSPACE/.dali/mcp/<ide>.json|toml
-  3. verify the membrane: python3 $WORKSPACE/.dali/membrane/tests/selftest.py
-  4. index your code:     python3 .dali/bin/index_code.py src/ include/ workflow/ -o state/code_graph.json
-EOF
+  # membrane self-test (synthetic data only, well under a second)
+  SELFTEST="not run"
+  if [ -f "$WORKSPACE/.dali/membrane/tests/selftest.py" ] && command -v python3 >/dev/null 2>&1; then
+    st_out="$(python3 "$WORKSPACE/.dali/membrane/tests/selftest.py" 2>&1 || true)"
+    st_sum="$(printf '%s\n' "$st_out" | grep -Eo '[0-9]+/[0-9]+ passed' | tail -1 || true)"
+    SELFTEST="${st_sum:-FAILED (run: python3 .dali/membrane/tests/selftest.py)}"
+  fi
+  n_skills=0
+  for d in "$REPO"/skills/*/; do [ -f "$d/SKILL.md" ] && n_skills=$((n_skills + 1)); done
+  banner
 fi

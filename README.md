@@ -10,6 +10,22 @@ dependencies, nothing to install. Just the conventions: gated
 PLAN → EXECUTE → VALIDATE → CORRECT loops, golden sets, negative controls,
 and skill templates you can adapt to any analysis pipeline.
 
+## Start here
+
+```bash
+git clone https://github.com/uzzielperez/DALI-basic-harness.git /tmp/dali-harness
+/tmp/dali-harness/install/install.sh --ide claude-code --scope project --workspace "$PWD"   # or opencode, cursor, ...
+```
+
+Then start your agent in the workspace and say `setup`, or paste the
+[easy setup prompt](docs/SETUP.md#easy-setup-prompt-recommended) into it. It
+checks the install and asks you two questions: lightweight or lightweight +
+RAG, and how to track the DAG (website, LaTeX or markdown). What you get:
+`index` (code graph of all your code roots), run the DAG
+(execute → validate → correct), a tracked per-slice pipeline site with
+`pipeline-dag-site` (or a LaTeX / markdown write-up), and a notebook to
+investigate any table or plot with `pipeline-investigator`.
+
 ## Contents
 
 ```

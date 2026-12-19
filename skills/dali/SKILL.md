@@ -64,10 +64,36 @@ Never fork the loop itself into a new agent.
 
 ## Steps
 
-1. `setup` — create `analysis/ docs/ validation/ reports/ state/ scripts/` and
+1. `setup` — check the install first (`install.sh --check ...` reports "up to
+   date", `python3 .dali/membrane/tests/selftest.py` passes,
+   `.dali/bin/index_code.py --version` runs). Create
+   `analysis/ docs/ validation/ reports/ state/ scripts/` and
    `state/domain.yaml` (ask the user which domain if not stated). The `dali`
    skill and its profiles ship with the harness; only fill in what your
-   workspace adds.
+   workspace adds. Then ask these two questions, one at a time, wait for each
+   answer and record both in `state/setup.yaml` (`mode`, `tracking`, `host`):
+   - **Q1. Which mode do you want?** (a) Lightweight: harness + membrane +
+     index + run the DAG. (b) Lightweight + RAG: the same, plus a RAG brain
+     built from your papers or notes with the `build-rag` skill (ask where
+     they are).
+   - **Q2. How do you want to track the DAG and its results?** (a) Website: a
+     clickable per-slice pipeline site (`pipeline-dag-site`), on CERN WebEOS
+     or GitLab Pages, restricted by CERN SSO while results are unpublished
+     (ask which host). (b) LaTeX: a write-up with the DAG and the plots
+     (`analysis-writeup-builder`), in Overleaf through its git bridge or as a
+     local .tex file (ask which). (c) Markdown only: one markdown page per tab
+     under `docs/pipeline/`, Mermaid DAG, relative links to the plot images
+     (`dag_site.py --format markdown`).
+
+   Act on the answers: `index`; for Q1 (b) build the brain with `build-rag`;
+   run the DAG with `snakemake -n` first (if there is no Snakefile yet, go
+   through `claims` -> `reconcile` (human approval) -> `build`), real runs
+   only after the user says go; then produce the chosen tracking output and
+   give the step-by-step publishing instructions for the chosen host
+   (`pipeline-dag-site` sections 3 and 3b). Blind values never go into any
+   format. Close by pointing to the `pipeline-investigator` agent for checking
+   any table or plot. The same text, as a copy-paste prompt, is in
+   `docs/SETUP.md` ("Easy setup prompt").
 2. `index` — build the code graph with the shipped indexer
    (`install.sh` puts it at `.dali/bin/index_code.py`; the same file is
    `skills/dali/scripts/index_code.py` and, from `rag-ai-scientist >= 0.2.8`,

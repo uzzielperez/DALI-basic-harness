@@ -14,9 +14,13 @@ One tab per configuration (for example one per data-taking year plus a combinati
 The script is meant to run as a step of the pipeline itself (no AI in the loop), so that results of a
 blind analysis go from the outputs into the page without an agent seeing them.
 
-usage: dag_site.py --config site.yaml --out DIR [--repo ROOT]
+usage: dag_site.py --config site.yaml --out DIR [--repo ROOT] [--format html|markdown]
+  --format html      (default) DIR/index.html, one tab per configuration (needs graphviz `dot`)
+  --format markdown  DIR/README.md + DIR/<tab>.md: a Mermaid DAG, a results table, one section per
+                     rule with its outputs and its plots linked by relative path into the repository
+                     (images are not copied). Same blinding rule: hidden values are never read.
 Config format: see SKILL.md next to this file (and the example in example_site.yaml).
-Needs: python3 with PyYAML, snakemake (python3 -m snakemake), graphviz `dot`.
+Needs: python3 with PyYAML, snakemake (python3 -m snakemake); graphviz `dot` for html only.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ import argparse
 import datetime as dt
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -276,15 +281,133 @@ def build(cfg, repo, out):
     return out / "index.html"
 
 
-def main():
+def result_value(r, repo, blind, hidden):
+    """(state, text) for one results row; state in blinded | not_produced | missing | value.
+    A blinded value is decided before its file is opened, so it never passes through this script."""
+    key = r["key"]
+    if blind and (key in hidden or r.get("blind")):
+        return "blinded", "blinded"
+    f = repo / r["file"] if r.get("file") else None
+    if f is None or not f.exists():
+        return "not_produced", "not yet produced"
+    d = json.loads(f.read_text())
+    try:
+        txt = fmt(get_key(d, key), r.get("digits", 4))
+        if r.get("err"):
+            txt += " ± " + fmt(get_key(d, r["err"]), r.get("digits", 4))
+    except (KeyError, IndexError, ValueError, TypeError):
+        return "missing", "missing in output"
+    return "value", html.unescape(txt)
+
+
+def _md(text):
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def _mermaid_id(n):
+    return re.sub(r"\W", "_", n)
+
+
+def build_markdown(cfg, repo, out):
+    """docs/pipeline/<tab>.md per tab + README.md index. Plots are linked, not copied."""
+    out.mkdir(parents=True, exist_ok=True)
+    blinding = cfg.get("blinding", {})
+    hidden = set(blinding.get("hidden_keys", []))
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    commit = run(["git", "rev-parse", "--short=10", "HEAD"], repo)[1].strip()
+    stamp = f"_Built {now} from commit `{commit}` by dag_site.py (no AI in the loop). {cfg.get('access_note', '')}_"
+    index = [f"# {cfg['title']}", "", cfg.get("subtitle", ""), "", stamp, "", "| Tab | Blind | Status |", "|---|---|---|"]
+    written = []
+    for tab in cfg["tabs"]:
+        tid = str(tab["id"]).replace(" ", "_")
+        blind = bool(tab.get("blind", False))
+        planned = bool(tab.get("planned", False))
+        md = [f"# {cfg['title']}: {tab['label']}", "", stamp, "", "[All tabs](README.md)", ""]
+        if blind:
+            md += [f"> **Blinded.** {blinding.get('blind_text', '')} Hidden quantities: "
+                   + ", ".join(f"`{k}`" for k in sorted(hidden)) + ". See [unblinding](unblinding.md).", ""]
+        res = tab.get("results", [])
+        if res:
+            md += ["## Results", "", "| quantity | value | from |", "|---|---|---|"]
+            for r in res:
+                state, txt = result_value(r, repo, blind, hidden)
+                txt = f"**{txt}**" if state == "blinded" else (txt if state == "value" else f"_{txt}_")
+                md.append(f"| {_md(r['label'])} | {_md(txt)} | `{_md(r.get('file', ''))}` |")
+            md.append("")
+        counts = {}
+        if tab.get("snakefile"):
+            sf = tab["snakefile"]
+            targets = tab.get("targets", ["all"])
+            extra = tab.get("snakemake_args", [])
+            nodes, edges = rule_graph(repo, sf, targets, extra)
+            docs = rule_docs((repo / sf).read_text())
+            per = {} if planned else summary(repo, sf, targets, extra)
+            status = {n: ("planned" if planned else rule_status(per.get(n, []))) for n in nodes}
+            counts = {k: sum(1 for v in status.values() if v == k) for k in STATUS_COLOUR}
+            md += [f"## {tab.get('dag_title', 'Pipeline DAG')}", "",
+                   f"Rule graph of `{sf}` (targets: {' '.join(targets)}). "
+                   + ", ".join(f"{k}: {counts[k]}" for k in STATUS_COLOUR if counts[k]) + ".", "",
+                   "```mermaid", "flowchart TB"]
+            for n in nodes:
+                md.append(f'  {_mermaid_id(n)}["{n} ({status[n]})"]')
+            for a, b in edges:
+                md.append(f"  {_mermaid_id(a)} --> {_mermaid_id(b)}")
+            for k, c in STATUS_COLOUR.items():
+                md.append(f"  classDef {k} stroke:{c},fill:{STATUS_FILL[k]}")
+            for n in nodes:
+                md.append(f"  class {_mermaid_id(n)} {status[n]}")
+            md += ["```", "", "## Rules", ""]
+            plots = tab.get("plots", {})
+            for n in nodes:
+                md += [f"### `{n}` ({status[n]})", ""]
+                if docs.get(n):
+                    md += [docs[n], ""]
+                outs = per.get(n, [])
+                for pth, st in outs[:12]:
+                    md.append(f"- `{pth}`: {st}")
+                if len(outs) > 12:
+                    md.append(f"- ... {len(outs) - 12} more")
+                if outs:
+                    md.append("")
+                for pth in plots.get(n, []):
+                    src = repo / pth
+                    rel = Path(os.path.relpath(src, out.resolve())).as_posix()
+                    md += ([f"![{src.name}]({rel})", ""] if src.exists() else [f"_plot not yet produced: `{pth}`_", ""])
+        for note in tab.get("notes", []):
+            md += [f"> {note}", ""]
+        (out / f"{tid}.md").write_text("\n".join(md) + "\n")
+        written.append(out / f"{tid}.md")
+        summ = ", ".join(f"{k} {counts[k]}" for k in STATUS_COLOUR if counts.get(k)) or "-"
+        index.append(f"| [{tab['label']}]({tid}.md) | {'yes' if blind else 'no'} | {summ} |")
+    ub = blinding.get("unblinding")
+    if ub:
+        md = ["# When may we unblind?", "", "[All tabs](README.md)", "", "## Trigger", "", ub.get("trigger", ""), "",
+              "## Preconditions", ""]
+        for p in ub.get("preconditions", []):
+            md.append(f"- **{p['name']}** ({p.get('status', 'open')}): {p['text']}"
+                      + (f" _{p['note']}_" if p.get("note") else ""))
+        (out / "unblinding.md").write_text("\n".join(md) + "\n")
+        written.append(out / "unblinding.md")
+        index += ["", "[Unblinding conditions](unblinding.md)"]
+    (out / "README.md").write_text("\n".join(index) + "\n")
+    return [out / "README.md"] + written
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--config", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--repo", type=Path, default=Path("."))
-    a = ap.parse_args()
+    ap.add_argument("--format", choices=("html", "markdown"), default="html",
+                    help="html: tabbed site (index.html); markdown: README.md + <tab>.md with linked plots")
+    a = ap.parse_args(argv)
     cfg = yaml.safe_load(a.config.read_text())
-    p = build(cfg, a.repo.resolve(), a.out)
-    print(f"wrote {p}")  # never prints result values
+    if a.format == "markdown":
+        for p in build_markdown(cfg, a.repo.resolve(), a.out):
+            print(f"wrote {p}")  # never prints result values
+    else:
+        p = build(cfg, a.repo.resolve(), a.out)
+        print(f"wrote {p}")  # never prints result values
 
 
 if __name__ == "__main__":
