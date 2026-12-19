@@ -50,6 +50,8 @@ CATALOGUE = [
     "cms-higgs-opendata",
     "ap-starterkit-execution",
     "pipeline-checker",
+    "pipeline-dag-site",
+    "pipeline-investigator",
     "build-rag",
     "timekeeper",
     "handback",
