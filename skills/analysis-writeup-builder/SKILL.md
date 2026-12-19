@@ -8,7 +8,7 @@ description: Builds (or refreshes) the pipeline write-up of an analysis — moti
 Turns the state of an analysis (code + draft + gates + results) into one
 durable document. This skill is **analysis-agnostic**: it carries no
 channel-specific knowledge and resolves its paths per analysis, exactly like
-`pipeline-checker`. The Λb→Λγ run (`lb02lbgammabr`) is only the *reference
+`pipeline-checker`. A reference analysis (`<your-analysis-repo>`) is only the *reference
 implementation* whose sections are the default template — every concrete value
 below is an **example**, never a requirement.
 

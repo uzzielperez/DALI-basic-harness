@@ -26,7 +26,8 @@ and how to track the DAG (website, LaTeX or markdown). It then shows a recap
 and waits for your "go". What you get:
 `index` (code graph of all your code roots), run the DAG
 (execute → validate → correct), a tracked per-slice pipeline site with
-`pipeline-dag-site` (or a LaTeX / markdown write-up), and a notebook to
+`pipeline-dag-site`, a step-by-step result page with `pipeline-walkthrough` (or a LaTeX / markdown
+write-up), and a notebook to
 investigate any table or plot with `pipeline-investigator`.
 
 ## Contents
@@ -41,6 +42,7 @@ DALI-basic-harness/
 │   ├── ap-starterkit-execution/SKILL.md   # worked example: LHCb Analysis Productions starterkit
 │   ├── pipeline-checker/SKILL.md          # audit a draft vs repo -> missing-results matrix + run map
 │   ├── pipeline-dag-site/                 # per-slice (year/configuration) clickable pipeline site + agent
+│   ├── pipeline-walkthrough/              # step-by-step result page: factors, formula, steps with code + plots + agent
 │   ├── pipeline-investigator/             # check one table/plot of that site -> investigation notebook + agent
 │   ├── timekeeper/SKILL.md                # long-horizon planning + 80/20 priority recall
 │   ├── research-hedge/SKILL.md            # literature sweep + JEV EV-triage of research directions (+ optional RAG brain & UI)
@@ -65,9 +67,9 @@ DALI-basic-harness/
 └── plugins/membrane-preflight.js          # optional: ask at session start whether to arm it
 ```
 
-Everything under `skills/` is markdown-only, except three small Python
+Everything under `skills/` is markdown-only, except a few small Python
 scripts: `dali/scripts/index_code.py` (code indexer, installed to `.dali/bin/`),
-`pipeline-dag-site/dag_site.py` and `build-rag/scripts/build_rag.py`. `membrane/` ships
+`pipeline-dag-site/dag_site.py`, `pipeline-walkthrough/walkthrough.py` and `build-rag/scripts/build_rag.py`. `membrane/` ships
 code too, because a security boundary that is only described cannot be
 enforced: a few stdlib scripts, no dependencies, no install. If you want the
 markdown-only experience, read `skills/membrane/SKILL.md` and treat the scripts

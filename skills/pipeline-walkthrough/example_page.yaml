@@ -1,0 +1,96 @@
+# page.yaml for walkthrough.py (DALI skill pipeline-walkthrough). This one describes the toy workflow in
+# tests/toy.py (python3 tests/toy.py /tmp/toy --run makes it). Copy it and change the files and keys.
+# Every number on the page is read from the files named here: never put a value in this file.
+title: "R with the toy data, step by step"
+subtitle: "Toy analysis: pipeline walkthrough"
+about: |
+  The toy measurement of R, normalised to a control channel, recomputed from the inputs by a plain
+  Snakemake pipeline. No AI is needed to run it. Every number on this page is read from the output files
+  of one run, and every factor of the result links to the step, plots and code that made it.
+
+repo:                       # code links: <url>/-/blob/<commit>/<path> (GitLab) or <url>/blob/... (GitHub)
+  url: https://gitlab.cern.ch/<group>/<your-analysis-repo>
+  branch: main
+snakefiles: [Snakefile]     # one or more, relative to --repo; include: directives are followed
+targets: [all]
+snakemake_args: []
+vars: {}                    # values for {NAME} in Snakefile paths that come from config (e.g. OUT: out)
+
+result:
+  label: "R"
+  file: out/result.json
+  key: R
+  errors:                   # shown as ± parts; error_key: one total error instead
+    - {label: stat, key: stat}
+    - {label: total, key: R_err, headline: false}   # shown as a part, not in the headline
+  unit: ""
+  note: "Frozen before any comparison with a reference value."
+run_info:                   # small facts about the run, read from outputs
+  - {label: frozen at, file: out/result.json, key: frozen_at}
+
+factors:                    # the factors of the final formula, in the order they are multiplied
+  - label: "B(norm)"
+    symbol: "ℬ<sub>norm</sub>"
+    file: config/externals.json
+    key: b_norm.value
+    error_key: b_norm.error
+    source_note: "World average of the normalisation channel."
+    citation: pdg
+    kind: ext                # fit | sim | ext (colour and tag of the card); optional
+  - label: "N_sig / N_norm"
+    symbol: "N<sub>sig</sub> / N<sub>norm</sub>"
+    file: out/fit/yields.json
+    key: ratio
+    error_key: ratio_err
+    source_note: "Mass fit to data."
+    kind: fit
+    step: fit                # links the factor to that step's section
+  - label: "eps_norm / eps_sig"
+    symbol: "ε<sub>norm</sub> / ε<sub>sig</sub>"
+    file: out/eff/eff.json
+    key: eps_norm_over_sig
+    error_key: eps_norm_over_sig_err
+    source_note: "Simulation."
+    kind: sim
+    step: efficiency
+    # power: -1             # a factor that divides
+formula:
+  latex: 'R = \mathcal{B}_{norm} \times \frac{N_{sig}}{N_{norm}} \times \frac{\varepsilon_{norm}}{\varepsilon_{sig}}'
+  combine: product          # worked example: running product, compared with result (or compare_to:)
+  tolerance: 1.0e-6
+  explain: "Three factors, multiplied. Click a factor to see how it was obtained."
+
+steps:                      # 'auto' (rule order from snakemake --rulegraph) or a list of explicit steps
+  exclude: [all]
+  titles: {select: "Selection", efficiency: "Efficiency ratio", fit: "Mass fit: yields", result: "Result"}
+  plots: {}                 # rule -> extra plot globs (image outputs of a rule are shown automatically)
+  gates: {fit: {file: out/fit/gates.json}}
+  text: {}                  # rule -> extra markdown shown under the docstring
+
+run_commands:
+  - label: "**Without AI**, one command:"
+    cmd: "snakemake -s Snakefile --cores 1"
+agent:
+  name: toy-runner
+  file: agent.md
+  ask: "run the toy pipeline from scratch"
+open_items: OPEN_ITEMS.md
+notes:
+  - "The efficiency ratio comes from simulation only; no data-driven correction is applied."
+citations:
+  - {id: pdg, text: "Particle Data Group, Review of Particle Physics.", url: "https://pdg.lbl.gov"}
+
+blinding:
+  blind: false              # true: values of hidden_keys (and specs with blind: true) are never read
+  hidden_keys: []
+  blind_text: ""
+protected_files: []         # plus <repo>/.dali/membrane/protected-results.txt, always honoured
+
+what_changed:               # button + panel: values of this run against a previous run
+  previous_dir: out_prev    # with current_dir: the same files under another folder
+  current_dir: out
+  # git_ref: v1.0           # or: the same files at a git ref (then commits since are listed)
+  label: "What changed in this run?"
+
+# slices:                   # optional: one page per slice ({slice} is replaced in every path) plus an index
+#   - {id: "2017", label: "2017", snakemake_args: [--config, year=2017]}

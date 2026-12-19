@@ -16,13 +16,14 @@ shell, and Snakemake only.
 Paste this into your agent, in the repository you want to set up. It installs the harness, shows you the install
 summary, then runs the setup interview (`skills/dali/SETUP_INTERVIEW.md`, copied to `.dali/SETUP_INTERVIEW.md`).
 The interview has four questions, asked one at a time: mode (lightweight, or lightweight + RAG), your pipeline, slices
-and blinding, and how to track the DAG (website, LaTeX or markdown). The agent then shows a recap and waits for your
+and blinding, and how to track the DAG (website: a DAG status site, a step-by-step result page with
+`pipeline-walkthrough`, or both; LaTeX; or markdown). The agent then shows a recap and waits for your
 "go". Saying `setup` to an installed DALI agent runs the same interview.
 Blind outputs you name in the interview, and the upstream files the code graph shows carry the same numbers
 (`index_code.py upstream`, you confirm), go into `.dali/membrane/protected-results.txt` in its real syntax
 (`glob: out/summary.md`, `year: 2024`, `run: <id>`); the agent proves each entry with `membrane_check.py` (DENY), and
-every tracking output (website, LaTeX, markdown) is built from one `site.yaml` that never lists, links or opens a
-protected file. The installer records what it installed, including the per-IDE skills path, in `.dali/install.json`;
+every tracking output (website, LaTeX, markdown) is built from one `site.yaml` (plus `page.yaml` for the walkthrough
+page, with the same blinding keys) that never lists, links or opens a protected file. The installer records what it installed, including the per-IDE skills path, in `.dali/install.json`;
 `python3 .dali/bin/banner.py` shows it again at any time. It also prints suggested `.gitignore` lines (`out/`,
 `.snakemake/`, `state/`) without editing your `.gitignore`. `DALI_SKIP_SELFTEST=1` skips the ~20-30 s membrane
 self-test at install.

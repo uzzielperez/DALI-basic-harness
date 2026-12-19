@@ -51,6 +51,7 @@ CATALOGUE = [
     "ap-starterkit-execution",
     "pipeline-checker",
     "pipeline-dag-site",
+    "pipeline-walkthrough",
     "pipeline-investigator",
     "build-rag",
     "timekeeper",

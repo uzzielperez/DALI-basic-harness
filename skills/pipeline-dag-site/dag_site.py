@@ -41,7 +41,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:  # only main() needs it; pipeline-walkthrough imports this module without PyYAML
+    yaml = None
 
 E = html.escape
 STATUS_COLOUR = {"done": "#2e7d32", "stale": "#ef6c00", "missing": "#c62828", "planned": "#78909c",
@@ -530,6 +533,8 @@ def main(argv=None):
                     help="snakemake command to query (default: `snakemake` on PATH, else python3 -m snakemake)")
     a = ap.parse_args(argv)
     set_snakemake(a.snakemake)
+    if yaml is None:
+        raise SystemExit("dag_site.py needs PyYAML (pip install pyyaml)")
     cfg = yaml.safe_load(a.config.read_text())
     if a.format == "markdown":
         for p in build_markdown(cfg, a.repo.resolve(), a.out):

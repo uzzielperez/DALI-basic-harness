@@ -1,6 +1,6 @@
 ---
 name: pipeline-dag-site
-description: Builds a tabbed, clickable pipeline-DAG website from Snakemake workflows — one tab per configuration (e.g. per data-taking year plus a combination), each with the rule graph as an SVG whose boxes link to a card per rule (docstring, outputs and their status from `snakemake --summary`, plots inline), a results table read from JSON outputs, an optional embedded hand-written report, and for blind analyses the blinding status plus the unblinding trigger and preconditions. Blind values are never read by the builder. Publishes to GitLab Pages or CERN WebEOS restricted by CERN SSO, or writes plain markdown (`--format markdown`) with relative links to the plots. Use when the user says "DAG site", "pipeline website", "trackable DAG", "per-year tabs", "GitLab Pages behind SSO", "show the pipeline status", or wants a site patterned after a step-by-step pipeline page.
+description: Builds a tabbed, clickable pipeline-DAG website from Snakemake workflows — one tab per configuration (e.g. per data-taking year plus a combination), each with the rule graph as an SVG whose boxes link to a card per rule (docstring, outputs and their status from `snakemake --summary`, plots inline), a results table read from JSON outputs, an optional embedded hand-written report, and for blind analyses the blinding status plus the unblinding trigger and preconditions. Blind values are never read by the builder. Publishes to GitLab Pages or CERN WebEOS restricted by CERN SSO, or writes plain markdown (`--format markdown`) with relative links to the plots. Use when the user says "DAG site", "pipeline website", "trackable DAG", "per-year tabs", "GitLab Pages behind SSO", "show the pipeline status", or wants a per-slice status site of the pipeline (for a step-by-step result page use pipeline-walkthrough).
 ---
 
 # Pipeline DAG site
@@ -14,8 +14,12 @@ Files next to this one: `dag_site.py` (the builder), `example_site.yaml` (a conf
 table or plot of such a site and writes a notebook to investigate it.
 
 Typical use: one slice per tab, i.e. per data-taking year or per configuration, plus a combination tab.
-Worked example of a per-slice clickable pipeline site (published data):
-<https://lb2lg.web.cern.ch/docs/replicate_2016/index.html>.
+
+**For a step-by-step result page** (the result, the factors of its formula with their sources, the formula
+worked through, one section per step with code and every plot inline) use the companion skill
+`pipeline-walkthrough`. Both read the same Snakefile and honour the same protected files, and they are
+meant to be used together: this DAG site for the status of the pipeline, the walkthrough for the story of
+the result. Its worked example is <https://lb2lg.web.cern.ch/docs/replicate_2016/index.html>.
 
 ## 0. Hard rules
 

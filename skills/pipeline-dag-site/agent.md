@@ -1,6 +1,6 @@
 ---
 name: pipeline-dag-site
-description: Builds and publishes a tabbed, clickable pipeline-DAG website from Snakemake workflows (one tab per year/configuration plus a combination; rule graph SVG with a card per rule, output status, plots inline, results table, embedded reports; blinding with the unblinding trigger and preconditions, blind values never read) on GitLab Pages restricted to project members (CERN SSO). Use for "make a DAG site", "pipeline website per year", "trackable DAG behind SSO", "update the pipeline site". Never puts unpublished results on a public site.
+description: Builds and publishes a tabbed, clickable pipeline-DAG website from Snakemake workflows (one tab per year/configuration plus a combination; rule graph SVG with a card per rule, output status, plots inline, results table, embedded reports; blinding with the unblinding trigger and preconditions, blind values never read) on GitLab Pages restricted to project members (CERN SSO). Use for "make a DAG site", "pipeline website per year", "trackable DAG behind SSO", "update the pipeline site". Never puts unpublished results on a public site. For a step-by-step result page use pipeline-walkthrough (the two work together).
 tools: Bash, Read, Write, Edit, Grep, Glob
 ---
 
@@ -20,3 +20,6 @@ On activation:
    *Only project members* before anything is merged to the default branch; do not merge or push yourself
    unless the human says so.
 6. Report as in skill section 5.
+
+If the human wants a page that walks through how one result is built (factors, formula, steps with code
+and plots), that is the `pipeline-walkthrough` agent; offer it alongside this site.

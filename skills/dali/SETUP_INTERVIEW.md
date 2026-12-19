@@ -58,7 +58,11 @@ page and `docs/SETUP.md` embed this text, and `skills/dali/tests/test_setup_inte
     Plain globs without a prefix also work; `except:` and `public:` loosen the policy and are for the human only.
 
 **Q4. How to track the DAG and its results.**
-  - (a) *Website* [default]: a clickable per-slice pipeline site (`pipeline-dag-site`).
+  - (a) *Website* [default]. Ask which page:
+    - *DAG site*: a clickable per-slice pipeline site with the status of every rule (`pipeline-dag-site`);
+    - *Walkthrough page*: a step-by-step result page, from the result and the factors of its formula to every
+      step with its code and plots (`pipeline-walkthrough`);
+    - *Both* [default]: the DAG site for status, the walkthrough for the result story.
 
     Ask: CERN WebEOS or GitLab Pages? While anything is blind, it must be restricted by CERN SSO.
   - (b) *LaTeX*: a write-up with the DAG and the plots (`analysis-writeup-builder`).
@@ -88,8 +92,11 @@ page and `docs/SETUP.md` embed this text, and `skills/dali/tests/test_setup_inte
    of the protected results (take the key names from the code that writes them, never from the files); and
    `protected_files:` repeating the Q3 file entries. `dag_site.py` also reads `.dali/membrane/protected-results.txt`
    itself and never lists, links, copies or opens a protected file. `DS` below is the `dag_site` path from
-   `.dali/install.json` (e.g. `.claude/skills/pipeline-dag-site/dag_site.py`).
-   - **Q4 a:** load `pipeline-dag-site`; `python3 DS --config site.yaml --out <site dir> --snakemake "SM"`. Give
+   `.dali/install.json` (e.g. `.claude/skills/pipeline-dag-site/dag_site.py`); `WT` is its `walkthrough` path.
+   - **Q4 a:** DAG site (or both): load `pipeline-dag-site`; `python3 DS --config site.yaml --out <site dir> --snakemake "SM"`.
+     Walkthrough (or both): load `pipeline-walkthrough`, write `page.yaml` (result, factors and formula read from
+     the code that writes the result; the same blinding keys and protected files as `site.yaml`), then
+     `python3 WT --config page.yaml --out <site dir>/walkthrough --snakemake "SM"`. Give
      step-by-step publishing instructions for the chosen host: for WebEOS, the site creation form and the EOS path
      (skill section 3b); for GitLab Pages, the `.gitlab-ci.yml` job and the SSO access setting (section 3).
    - **Q4 b:** load `analysis-writeup-builder` and build the document in the chosen target, with the DAG and plots
@@ -120,6 +127,7 @@ Written as the interview goes; a later `setup` resumes from the first missing ke
 #   protected: [protected-results.txt entries, real syntax]            (Q3)
 #   carriers:  {blind output: [confirmed upstream files]}              (Q3)
 #   tracking:  website | latex | markdown                              (Q4)
+#   website:   dag-site | walkthrough | both     only for tracking: website (Q4 a)
 #   host:      webeos | gitlab-pages | overleaf | local-tex | null      (Q4)
 #   go:        false until the user says go
 #   done:      [index, membrane, rag, dag_dry_run, dag_run, tracking]  steps finished
