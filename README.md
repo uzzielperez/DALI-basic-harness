@@ -28,7 +28,10 @@ and waits for your "go". What you get:
 (execute → validate → correct), a tracked per-slice pipeline site with
 `pipeline-dag-site`, a step-by-step result page with `pipeline-walkthrough` (or a LaTeX / markdown
 write-up), and a notebook to
-investigate any table or plot with `pipeline-investigator`.
+investigate any table or plot with `pipeline-investigator`. For a physics analysis the interview also
+offers the analysis track: `analysis-chain` (the DAG select → slim → BDT → mass fit →
+efficiencies/normalisation → result → systematics, with gates and provenance), `ntuple-slimming`,
+`bdt-selection`, `mass-fit`, `normalisation` and `batch-jobs` (HTCondor/Slurm).
 
 ## Contents
 
@@ -44,6 +47,12 @@ DALI-basic-harness/
 │   ├── pipeline-dag-site/                 # per-slice (year/configuration) clickable pipeline site + agent
 │   ├── pipeline-walkthrough/              # step-by-step result page: factors, formula, steps with code + plots + agent
 │   ├── pipeline-investigator/             # check one table/plot of that site -> investigation notebook + agent
+│   ├── analysis-chain/                    # analysis as a Snakemake DAG: slices, gates, provenance, decisions + agent
+│   ├── ntuple-slimming/                   # needed branches only, same cuts data/MC, size estimate, manifests + agent
+│   ├── bdt-selection/                     # k-fold BDT, re-score check, working point, efficiency, data/MC correction + agent
+│   ├── mass-fit/                          # DSCB/expo/template fits, gates (yield at limit = FAIL), shape systematic + agent
+│   ├── normalisation/                     # ratio formula, cited external inputs, product check, combination + agent
+│   ├── batch-jobs/                        # HTCondor/Slurm: --allowed-rules, dry-run guard, waiter, digest + agent
 │   ├── timekeeper/SKILL.md                # long-horizon planning + 80/20 priority recall
 │   ├── research-hedge/SKILL.md            # literature sweep + JEV EV-triage of research directions (+ optional RAG brain & UI)
 │   ├── idea-board/SKILL.md                # research ideas -> markdown kanban (Obsidian/CodiMD) + optional private HTML
@@ -69,7 +78,9 @@ DALI-basic-harness/
 
 Everything under `skills/` is markdown-only, except a few small Python
 scripts: `dali/scripts/index_code.py` (code indexer, installed to `.dali/bin/`),
-`pipeline-dag-site/dag_site.py`, `pipeline-walkthrough/walkthrough.py` and `build-rag/scripts/build_rag.py`. `membrane/` ships
+`pipeline-dag-site/dag_site.py`, `pipeline-walkthrough/walkthrough.py`, `build-rag/scripts/build_rag.py`, and
+the `scripts/` of the analysis-track skills (`analysis-chain`, `ntuple-slimming`, `bdt-selection`, `mass-fit`,
+`normalisation`, `batch-jobs`; numpy/scipy or stdlib, each with tests on made-up toys). `membrane/` ships
 code too, because a security boundary that is only described cannot be
 enforced: a few stdlib scripts, no dependencies, no install. If you want the
 markdown-only experience, read `skills/membrane/SKILL.md` and treat the scripts

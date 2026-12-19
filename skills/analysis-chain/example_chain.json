@@ -1,0 +1,39 @@
+{
+ "name": "toy branching-fraction measurement (made up)",
+ "slices": [
+  {"name": "2024a", "config": "config/2024a.yaml"},
+  {"name": "2024b", "config": "config/2024b.yaml"}
+ ],
+ "steps": [
+  {"name": "select", "kind": "select", "gate": "out/{slice}/select/gate.json",
+   "outputs": ["out/{slice}/select/inputs.txt"], "doc": "list inputs and apply the trigger and pre-selection"},
+  {"name": "slim", "kind": "slim", "gate": "out/{slice}/slim/gate.json",
+   "outputs": ["out/{slice}/slim/manifest.json"], "doc": "only needed branches, one spec for data and MC"},
+  {"name": "bdt", "kind": "bdt", "gate": "out/{slice}/bdt/gate.json",
+   "outputs": ["out/{slice}/bdt/wp.json"], "doc": "k-fold BDT, working point by Punzi FoM"},
+  {"name": "massfit", "kind": "massfit", "gate": "out/{slice}/fit/gate.json",
+   "outputs": ["out/{slice}/fit/yields.json"], "doc": "signal and normalisation yields"},
+  {"name": "efficiency", "kind": "efficiency", "gate": "out/{slice}/eff/gate.json",
+   "outputs": ["out/{slice}/eff/ratio.json"], "doc": "efficiency ratio from simulation"},
+  {"name": "normalisation", "kind": "normalisation", "gate": "out/{slice}/norm/gate.json",
+   "outputs": ["out/{slice}/norm/result.json"], "doc": "ratio formula with external inputs"},
+  {"name": "result", "kind": "result", "gate": "out/{slice}/result/gate.json",
+   "outputs": ["out/{slice}/result/summary.json"], "doc": "result with uncertainty split"},
+  {"name": "systematics", "kind": "systematics", "gate": "out/{slice}/syst/gate.json",
+   "outputs": ["out/{slice}/syst/table.json"], "doc": "shape resampling, alternative models, corrections"}
+ ],
+ "inputs": [
+  {"name": "signal yield", "origin": "ours", "step": "massfit"},
+  {"name": "efficiency ratio", "origin": "ours", "step": "efficiency"},
+  {"name": "branching fraction of the normalisation channel", "origin": "external",
+   "citation": "<review or paper, year, quantity>"},
+  {"name": "published value of the same measurement", "origin": "external",
+   "citation": "<paper, year>", "role": "reference only, never substituted"}
+ ],
+ "decisions": [
+  {"id": "D1", "question": "Which background shape for the nominal fit?",
+   "choice": "exponential; second-order polynomial as the alternative-model systematic",
+   "rationale": "the earlier analysis note used the same nominal and alternative",
+   "documents": ["<analysis note, section>"]}
+ ]
+}

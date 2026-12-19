@@ -1,0 +1,63 @@
+{
+ "quantity": "B(sig)",
+ "formula": "B(sig) = B(norm) * N(sig)/N(norm) * eps(norm)/eps(sig)",
+ "factors": [
+  {
+   "name": "N_sig",
+   "kind": "fit",
+   "file": "out/{slice}/sig.json",
+   "key": "n",
+   "err_key": "e",
+   "stat": true
+  },
+  {
+   "name": "N_norm",
+   "kind": "fit",
+   "file": "out/{slice}/norm.json",
+   "key": "n",
+   "err_key": "e",
+   "power": -1,
+   "stat": true
+  },
+  {
+   "name": "eff_ratio",
+   "kind": "eff",
+   "file": "out/{slice}/eff.json",
+   "key": "ratio",
+   "err_key": "err"
+  },
+  {
+   "name": "B_norm",
+   "kind": "ext",
+   "value": 1e-05,
+   "err": 1e-06,
+   "correlated": true,
+   "citation": "<reference: e.g. PDG review, year, decay mode>"
+  }
+ ],
+ "systematics": [
+  {
+   "name": "shape",
+   "file": "out/{slice}/syst.json",
+   "key": "shape"
+  },
+  {
+   "name": "tracking",
+   "rel": 0.02,
+   "correlated": true
+  },
+  {
+   "name": "pid correction",
+   "pending": true
+  }
+ ],
+ "slices": [
+  "a",
+  "b"
+ ],
+ "check": {
+  "file": "out/{slice}/result.json",
+  "key": "value",
+  "rel_tol": 1e-06
+ }
+}

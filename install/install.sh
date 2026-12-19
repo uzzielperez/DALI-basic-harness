@@ -514,6 +514,7 @@ json.dump({
     "skills_dir": "$first", "skills_dirs": {$sd},
     "dag_site": "$first/pipeline-dag-site/dag_site.py" if "$first" else "",
     "walkthrough": "$first/pipeline-walkthrough/walkthrough.py" if "$first" else "",
+    "chain_check": "$first/analysis-chain/scripts/chain_check.py" if "$first" else "",
     "indexer": ".dali/bin/index_code.py",
 }, open(sys.argv[1], "w"), indent=1)
 PYJSON

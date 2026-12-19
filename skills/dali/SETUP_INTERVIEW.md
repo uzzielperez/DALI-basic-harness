@@ -13,7 +13,7 @@ page and `docs/SETUP.md` embed this text, and `skills/dali/tests/test_setup_inte
 - Record every answer in `state/setup.yaml` as you go, so an interrupted setup resumes where it stopped (format
   below).
 - Paths you need come from `.dali/install.json` (written by `install.sh`): `skills_dir` (e.g. `.claude/skills` for
-  Claude Code, `.opencode/skill` for opencode), `dag_site` (the `dag_site.py` path), `indexer`. Never guess them.
+  Claude Code, `.opencode/skill` for opencode), `dag_site` (the `dag_site.py` path), `walkthrough`, `chain_check`, `indexer`. Never guess them.
 - Before doing anything expensive or outward-facing (building a RAG brain, running the DAG for real, creating a
   website, pushing to Overleaf), show the recap and wait for "go".
 
@@ -33,6 +33,13 @@ page and `docs/SETUP.md` embed this text, and `skills/dali/tests/test_setup_inte
     approve → build). Is that what you want? If a Snakefile was found, do not ask this; just confirm its path.
   - Which `snakemake` runs it? Default: `snakemake` on the PATH (`command -v snakemake`; show its `--version`). The
     same command is used for the run and for the tracking page (`dag_site.py --snakemake`).
+
+  - **Analysis track.** If the pipeline is a physics analysis (you see selections, fits, efficiencies, ntuples), ask
+    which steps it has or needs and offer the matching skills [default: all that match]:
+    `analysis-chain` (the umbrella: the DAG select → slim → BDT → mass fit → efficiencies/normalisation → result →
+    systematics, one config per slice, gates, provenance, decisions from documents), `ntuple-slimming`,
+    `bdt-selection`, `mass-fit`, `normalisation`, and `batch-jobs` (HTCondor on lxplus, or Slurm) for the heavy
+    steps. Ask which batch system, if any. Record the answer; do not change the pipeline yet.
 
   Then index the code at once (cheap, source only), so Q3 can use the graph:
   `python3 .dali/bin/index_code.py <every code folder and Snakefile> -o state/code_graph.json`.
@@ -82,12 +89,17 @@ page and `docs/SETUP.md` embed this text, and `skills/dali/tests/test_setup_inte
    approves `*.md`/`*.json`. Show me those lines. Then run the self-test with a clean home, so no account-local state
    interferes: `HOME=$(mktemp -d) python3 .dali/membrane/tests/selftest.py` (all checks pass, ~20-30 s).
 3. **RAG** (Q1 b): load `build-rag` and build the brain from the given paths. Report the number of documents and chunks.
-4. **DAG** (with the Q2 snakemake, written `SM` below):
+4. **Analysis track** (Q2, if chosen): load `analysis-chain`, write `chain.json` from the Snakefile and the
+   documents (slices with configs, steps with gates, inputs with origin, decisions with rationale), run
+   `python3 CC check chain.json --repo .` (`CC` is the `chain_check` path from `.dali/install.json`) and show me the
+   problems as a list of proposed board tasks, one per step and slice, each naming its skill. Change nothing in the
+   pipeline before I approve a task. With `batch-jobs`, run its `preflight.py` and show the result.
+5. **DAG** (with the Q2 snakemake, written `SM` below):
    - If there is no Snakefile, run claims → reconcile, then **stop for my approval**, then build.
    - Dry run first and show me the plan: `SM -s <Snakefile> -n`.
    - Run for real only after I say go: `SM -s <Snakefile> --cores N` (N: ask, default 1 on a shared login node).
    - Never print the content of a protected output while the run reports progress.
-5. **Tracking.** First, for every option, write `site.yaml` at the repository root (`pipeline-dag-site` format):
+6. **Tracking.** First, for every option, write `site.yaml` at the repository root (`pipeline-dag-site` format):
    one tab per Q3 slice; `blind: true` on every tab that has Q3 entries; `blinding.hidden_keys` listing the JSON keys
    of the protected results (take the key names from the code that writes them, never from the files); and
    `protected_files:` repeating the Q3 file entries. `dag_site.py` also reads `.dali/membrane/protected-results.txt`
@@ -106,7 +118,7 @@ page and `docs/SETUP.md` embed this text, and `skills/dali/tests/test_setup_inte
      committed: the pages link the plots by relative path).
    - In every format, blind values never appear. Check without printing them: `grep -c` for the protected file names
      in the output must give 0.
-6. **Finish:** show what was installed: run `NO_COLOR=1 python3 .dali/bin/banner.py` and paste its plain summary
+7. **Finish:** show what was installed: run `NO_COLOR=1 python3 .dali/bin/banner.py` and paste its plain summary
    (your tool output is not a terminal, so the coloured panda would arrive as escape codes); tell me that
    `FORCE_COLOR=1 python3 .dali/bin/banner.py` shows the full banner in my own terminal. Both read
    `.dali/install.json`. Then say where the tracking output is (a path or URL) and how to continue: `run <step>`,
@@ -123,6 +135,8 @@ Written as the interview goes; a later `setup` resumes from the first missing ke
 #   rag_docs:  [paths]                       only for lightweight+rag  (Q1 b)
 #   pipeline:  code: [folders], snakefile: path | null,
 #              build_snakefile: bool, snakemake: command               (Q2)
+#   analysis:  [analysis-chain, ntuple-slimming, bdt-selection, mass-fit, normalisation, batch-jobs] | []  (Q2)
+#   batch:     condor | slurm | none                                  (Q2, with batch-jobs)
 #   slices:    [names]                       one tab per slice          (Q3)
 #   protected: [protected-results.txt entries, real syntax]            (Q3)
 #   carriers:  {blind output: [confirmed upstream files]}              (Q3)
@@ -130,7 +144,7 @@ Written as the interview goes; a later `setup` resumes from the first missing ke
 #   website:   dag-site | walkthrough | both     only for tracking: website (Q4 a)
 #   host:      webeos | gitlab-pages | overleaf | local-tex | null      (Q4)
 #   go:        false until the user says go
-#   done:      [index, membrane, rag, dag_dry_run, dag_run, tracking]  steps finished
+#   done:      [index, membrane, rag, analysis, dag_dry_run, dag_run, tracking]  steps finished
 schema: 1
 mode: lightweight
 pipeline:
@@ -138,6 +152,7 @@ pipeline:
   snakefile: workflow/Snakefile
   build_snakefile: false
   snakemake: snakemake
+analysis: []
 slices: [toy]
 protected: ["root: out", "glob: out/summary.md", "glob: out/sel.json"]
 carriers:

@@ -17,7 +17,9 @@ Paste this into your agent, in the repository you want to set up. It installs th
 summary, then runs the setup interview (`skills/dali/SETUP_INTERVIEW.md`, copied to `.dali/SETUP_INTERVIEW.md`).
 The interview has four questions, asked one at a time: mode (lightweight, or lightweight + RAG), your pipeline, slices
 and blinding, and how to track the DAG (website: a DAG status site, a step-by-step result page with
-`pipeline-walkthrough`, or both; LaTeX; or markdown). The agent then shows a recap and waits for your
+`pipeline-walkthrough`, or both; LaTeX; or markdown). For a physics analysis, Q2 also offers the analysis track:
+`analysis-chain` (the DAG with gates and provenance), `ntuple-slimming`, `bdt-selection`, `mass-fit`,
+`normalisation` and `batch-jobs` (HTCondor or Slurm). The agent then shows a recap and waits for your
 "go". Saying `setup` to an installed DALI agent runs the same interview.
 Blind outputs you name in the interview, and the upstream files the code graph shows carry the same numbers
 (`index_code.py upstream`, you confirm), go into `.dali/membrane/protected-results.txt` in its real syntax
