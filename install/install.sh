@@ -231,6 +231,8 @@ install_shared() {
   # code indexer for the `index` stage (+ its output schema)
   run "mkdir -p '$WORKSPACE/.dali/bin' '$WORKSPACE/.dali/schemas'"
   run "cp -f '$REPO/skills/dali/scripts/index_code.py' '$WORKSPACE/.dali/bin/index_code.py'"
+  run "cp -f '$REPO/install/banner.py' '$WORKSPACE/.dali/bin/banner.py'"
+  run "cp -f '$REPO/skills/dali/SETUP_INTERVIEW.md' '$WORKSPACE/.dali/SETUP_INTERVIEW.md'"
   run "cp -f '$REPO/skills/dali/schemas/code_graph.schema.json' '$WORKSPACE/.dali/schemas/'"
   log "indexer -> $WORKSPACE/.dali/bin/index_code.py (schema in .dali/schemas/)"
   run "mkdir -p '$WORKSPACE/.dali/mcp'"
@@ -493,40 +495,40 @@ if [ "$CHECK" = 1 ]; then
   fi
 fi
 
-banner() { # branded success screen; plain ASCII unless stdout is a UTF-8 terminal
-  local tl tr bl br h v utf=0 w=66 line="" i ag ws
-  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in *UTF-8*|*utf8*|*UTF8*|*utf-8*) utf=1 ;; esac
-  if [ -t 1 ] && [ "$utf" = 1 ]; then tl="╭"; tr="╮"; bl="╰"; br="╯"; h="─"; v="│"
-  else tl="+"; tr="+"; bl="+"; br="+"; h="-"; v="|"; fi
-  for ((i = 0; i < w; i++)); do line="$line$h"; done
-  row() { printf '%s %s%-*s%s %s\n' "$v" "$2" $((w - 2)) "$1" "$C_OFF" "$v"; }
+banner() { # branded success screen: install/banner.py (panda robot scientist); plain text fallback
+  local ag ws ok=1 tail3
   ag="$(echo $INSTALLED_AGENTS | sed 's/ /, /g')"
-  ws="$WORKSPACE"; [ ${#ws} -gt 50 ] && ws="...${ws: -47}"
+  ws="$WORKSPACE"
+  if [ ${#ws} -gt 30 ]; then
+    tail3="$(printf '%s' "$ws" | awk -F/ '{n=NF; s=$(n-2)"/"$(n-1)"/"$n; print s}')"
+    ws="…/$tail3"
+  fi
+  case "$SELFTEST" in
+    *passed*) [ "$(printf '%s' "$SELFTEST" | sed -E 's#^([0-9]+)/([0-9]+).*#\1#')" = \
+                "$(printf '%s' "$SELFTEST" | sed -E 's#^([0-9]+)/([0-9]+).*#\2#')" ] || ok=0 ;;
+    *) ok=0 ;;
+  esac
   echo
-  printf '%s%s%s\n' "$tl" "$line" "$tr"
-  row "" ""
-  row '   ____    _    _     ___' "$C_CYAN"
-  row '  |  _ \  / \  | |   |_ _|' "$C_CYAN"
-  row '  | | | |/ _ \ | |    | |' "$C_CYAN"
-  row '  | |_| / ___ \| |___ | |' "$C_CYAN"
-  row '  |____/_/   \_\_____|___|   agent harness' "$C_CYAN"
-  row "" ""
-  row "  Installed successfully." "$C_GRN"
-  row "" ""
-  row "  version    $DALI_VERSION ($DALI_SHA)" ""
-  row "  IDE        $IDE  (scope: $SCOPE)" ""
-  row "  workspace  $ws" ""
-  row "  skills     $n_skills" ""
-  row "  agents     ${ag:-none}" ""
-  row "  membrane   self-test $SELFTEST" ""
-  row "  indexer    .dali/bin/index_code.py" ""
-  row "" ""
-  printf '%s%s%s\n' "$bl" "$line" "$br"
+  if command -v python3 >/dev/null 2>&1 && [ -f "$REPO/install/banner.py" ]; then
+    DALI_VERSION="$DALI_VERSION · $DALI_SHA" DALI_IDE="$IDE  (scope: $SCOPE)" DALI_WORKSPACE="$ws" \
+    DALI_SKILLS="$n_skills" DALI_AGENTS="${ag:-none}" DALI_MEMBRANE="self-test $SELFTEST" \
+    DALI_MEMBRANE_OK="$ok" DALI_INDEXER=".dali/bin/index_code.py" python3 "$REPO/install/banner.py"
+  else
+    echo "DALI agent harness: installed successfully"
+    echo
+    echo "  version    $DALI_VERSION · $DALI_SHA"
+    echo "  ide        $IDE  (scope: $SCOPE)"
+    echo "  workspace  $ws"
+    echo "  skills     $n_skills"
+    echo "  agents     ${ag:-none}"
+    echo "  membrane   self-test $SELFTEST"
+    echo "  indexer    .dali/bin/index_code.py"
+  fi
   cat <<NEXT
 
 Next:
   1. cd $WORKSPACE && start your agent, then say: setup
-     (it asks two questions: lightweight or +RAG, and how to track the DAG)
+     (it runs the interview in .dali/SETUP_INTERVIEW.md: mode, pipeline, slices and blinding, tracking)
   2. optional MCP servers: $WORKSPACE/.dali/mcp/<ide>.json|toml
   3. verify the membrane: python3 $WORKSPACE/.dali/membrane/tests/selftest.py
   4. index your code:     python3 .dali/bin/index_code.py src/ include/ workflow/ -o state/code_graph.json
@@ -553,6 +555,6 @@ else
     SELFTEST="${st_sum:-FAILED (run: python3 .dali/membrane/tests/selftest.py)}"
   fi
   n_skills=0
-  for d in "$REPO"/skills/*/; do [ -f "$d/SKILL.md" ] && n_skills=$((n_skills + 1)); done
+  for d in "$REPO"/skills/*/; do case "$d" in */_template/) continue ;; esac; [ -f "$d/SKILL.md" ] && n_skills=$((n_skills + 1)); done
   banner
 fi

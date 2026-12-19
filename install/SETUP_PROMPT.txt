@@ -1,0 +1,25 @@
+Set up DALI in this repository, then interview me.
+
+1. Install. Ask me which IDE if you cannot tell (claude-code, opencode, cursor,
+   codex, copilot, vscode, vibe):
+     git clone https://github.com/uzzielperez/DALI-basic-harness.git /tmp/dali-harness \
+       || git -C /tmp/dali-harness pull
+     /tmp/dali-harness/install/install.sh --ide <IDE> --scope project --workspace "$PWD"
+   Show me the install summary exactly as printed: version, skills, agents and
+   the membrane self-test.
+
+2. Read .dali/SETUP_INTERVIEW.md and run it with me. It asks four questions, one
+   at a time:
+     mode (lightweight, or lightweight + RAG),
+     my pipeline,
+     slices and blinding,
+     how to track the DAG (website, LaTeX or markdown).
+   Then show me a recap. Do nothing expensive or outward-facing until I say go.
+
+3. After "go", follow the same file:
+     index my code,
+     protect blind results with the membrane,
+     build the RAG brain if I chose it,
+     run the DAG (dry run first),
+     build the tracking output with publishing instructions.
+   Finish with where everything is.

@@ -19,8 +19,11 @@ git clone https://github.com/uzzielperez/DALI-basic-harness.git /tmp/dali-harnes
 
 Then start your agent in the workspace and say `setup`, or paste the
 [easy setup prompt](docs/SETUP.md#easy-setup-prompt-recommended) into it. It
-checks the install and asks you two questions: lightweight or lightweight +
-RAG, and how to track the DAG (website, LaTeX or markdown). What you get:
+shows the install summary, then runs the setup interview
+(`skills/dali/SETUP_INTERVIEW.md`). It asks four questions, one at a time:
+mode (lightweight, or lightweight + RAG), your pipeline, slices and blinding,
+and how to track the DAG (website, LaTeX or markdown). It then shows a recap
+and waits for your "go". What you get:
 `index` (code graph of all your code roots), run the DAG
 (execute → validate → correct), a tracked per-slice pipeline site with
 `pipeline-dag-site` (or a LaTeX / markdown write-up), and a notebook to

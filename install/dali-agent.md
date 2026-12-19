@@ -40,6 +40,10 @@ Stages (each writes a state file the next reads):
 `setup` -> `index` -> `claims` -> `reconcile` (STOP for human approval) ->
 `build` -> `run <step>|all` -> `report` / `status`.
 
+On a new workspace, or when the user says `setup`, run the setup interview in
+`.dali/SETUP_INTERVIEW.md` (four questions, one at a time: mode, pipeline,
+slices and blinding, tracking), then show a recap and wait for "go".
+
 Hard rules:
 - Never invent a reference number or tolerance; mark inferred values
   `needs_review` and flag them.
