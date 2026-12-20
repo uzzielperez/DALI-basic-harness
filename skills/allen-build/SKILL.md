@@ -103,7 +103,7 @@ Paths are relative to the Allen source tree; re-check them in the branch you bui
 | CI throughput options `-n 500 -m 500 -r 1000 -t 16` for pp, and the PbPb options (section 4) | `scripts/ci/test_config.yaml`, `target_args: throughput: pp: CUDA` (line 38); how CI uses it: `doc/ci/ci_configuration.rst` |
 | CI reference input for pp: dataset `MEP_2025_pp_pD2_bu_321834_LHCb_ECEB01_BU_0`, geometry `geometry_run3_2025-v00.01`, sequence `hlt1_pp_default` (section 3) | `scripts/ci/test_config.yaml`, `minimal:` block (lines 46–51); the MDF itself is located through the LHCb TestFileDB |
 | JSON-loaded MLP engine `Allen::MVAModels::MultiLayerFCNN` (section 5) | `device/utils/mva_models/include/MLP.cuh` |
-| LCG toolchain (section 2) | `/cvmfs/lhcb.cern.ch/lib/lhcb/lcg-toolchains/LCG_108c/x86_64_v3-el9-gcc15+cuda13_3-opt.cmake` (exists on CVMFS, used for the T4 build) |
+| LCG toolchain (section 2) | `/cvmfs/lhcb.cern.ch/lib/lhcb/lcg-toolchains/LCG_108c/x86_64_v3-el9-gcc15+cuda13_3-opt.cmake` (exists on CVMFS; checked Dec 2026) |
 | Official per-algorithm dashboard (section 6) | https://lhcb-allenpr.web.cern.ch/ (e.g. `?build=lhcb-master-mr:<MR>&reference=lhcb-master:<build>&test=Allen_hlt1_pp_run4_data&mode=algorithms&metric=time_percent`) |
 | Standalone build removed from newer master; MRs built on top of master (sections 1, 6) | observed Dec 2026: branches based on November 2026 master or later no longer have the standalone option; re-check with `grep -n STANDALONE CMakeLists.txt` |
 | Pitfalls (section 7) | observed in builds (Dec 2026): merge-leftover lines in a `CMakeLists.txt`; newer LHCb externals removed `ODIN_WITHOUT_GAUDI`, so pin externals to a date matching the branch |
