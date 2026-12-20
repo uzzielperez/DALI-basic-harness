@@ -52,7 +52,7 @@ cd <build>
 ./toolchain/wrapper ./Allen --params <ParamFiles> --sequence <seq>.json --mdf <file.mdf> -g <geometry> \
     -n 500 -m 500 -r <repetitions> -t 16
 ```
-- Report the `events/s` line. Run each sequence at least 3 times; quote the median and the spread.
+- Source of these options: `scripts/ci/test_config.yaml` (see Sources). Report the `events/s` line. Run each sequence at least 3 times; quote the median and the spread.
 - Save with each run: date, host, `nvidia-smi` (model, driver, memory, clocks), the full command, the
   branch sha, the sequence, and the exit code.
 - Per-algorithm times: Allen's timing/profiling output or `nsys profile`, for the "% of HLT1 time per
@@ -93,9 +93,25 @@ cd <build>
 
 ## Sources (and how to update)
 
-- Allen's own `readme.md` and `doc/` in the branch being built (build options, standalone vs stack).
-- Allen CI configuration in the repository (throughput test options and input files).
-- Experience from building a graph-clustering branch on lxplus-gpu (Tesla T4), 20 Dec 2026: the toolchain
-  `LCG_108c / x86_64_v3-el9-gcc15+cuda13_3-opt`, the two pitfalls in section 7, and the run options in section 4.
-- Update when a build fails for a new reason (add a row to section 7), when the CI options or inputs change,
-  or when the standalone/stack situation changes. Record the date of each change here.
+Checked on 20 Dec 2026 against the Allen repository (https://gitlab.cern.ch/lhcb/Allen), branch built:
+graph-clustering study branch at `975038f702` (based on `dad45bb01f`, 14 Oct 2026). Paths are relative to the
+Allen source tree; re-check them in the branch you build.
+
+| What the skill says | Source |
+|---|---|
+| `STANDALONE` build option and toolchain handling (section 2) | `CMakeLists.txt` lines 14–16 and 40 (`if(STANDALONE)`) |
+| Building, configuring sequences, adding algorithms and MVA models (sections 3, 5) | `doc/develop/add_algorithm.rst`, `doc/develop/configure_sequence.rst`, `doc/develop/add_mva_model.rst`, `doc/develop/tests.rst`, and `readme.md` |
+| CI throughput options `-n 500 -m 500 -r 1000 -t 16` for pp, and the PbPb options (section 4) | `scripts/ci/test_config.yaml`, `target_args: throughput: pp: CUDA` (line 38); how CI uses it: `doc/ci/ci_configuration.rst` |
+| CI reference input for pp: dataset `MEP_2025_pp_pD2_bu_321834_LHCb_ECEB01_BU_0`, geometry `geometry_run3_2025-v00.01`, sequence `hlt1_pp_default` (section 3) | `scripts/ci/test_config.yaml`, `minimal:` block (lines 46–51); the MDF itself is located through the LHCb TestFileDB |
+| JSON-loaded MLP engine `Allen::MVAModels::MultiLayerFCNN` (section 5) | `device/utils/mva_models/include/MLP.cuh` |
+| LCG toolchain (section 2) | `/cvmfs/lhcb.cern.ch/lib/lhcb/lcg-toolchains/LCG_108c/x86_64_v3-el9-gcc15+cuda13_3-opt.cmake` (exists on CVMFS, used for the T4 build) |
+| Official per-algorithm dashboard (section 6) | https://lhcb-allenpr.web.cern.ch/ (e.g. `?build=lhcb-master-mr:<MR>&reference=lhcb-master:<build>&test=Allen_hlt1_pp_run4_data&mode=algorithms&metric=time_percent`) |
+| Standalone build removed from newer master; MRs built on top of master (sections 1, 6) | observed on 20 Dec 2026: the collaborator branch rebased onto November 2026 master no longer has the standalone option; re-check with `grep -n STANDALONE CMakeLists.txt` |
+| Pitfalls (section 7) | experience from the T4 build on 20 Dec 2026: a merge-leftover line in `device/calo/CMakeLists.txt`; LHCb/Gaudi externals pinned to 12 Oct 2026 because newer LHCb removed `ODIN_WITHOUT_GAUDI` |
+| GPU access, models, flavours | the `gpu-batch-jobs` skill and its sources (CERN batch docs) |
+
+To update:
+1. Re-read `scripts/ci/test_config.yaml` and `doc/ci/ci_configuration.rst` in the branch you build; copy any
+   changed options or inputs into section 4 and this table, with the date.
+2. When a build fails for a new reason, add a row to section 7 and a source line here.
+3. When the standalone/stack situation changes, update section 1 and the table.
