@@ -61,6 +61,7 @@ CATALOGUE = [
     "batch-jobs",
     "gpu-batch-jobs",
     "allen-build",
+    "allen-hlt1-engineer",
     "build-rag",
     "timekeeper",
     "handback",
