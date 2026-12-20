@@ -77,7 +77,7 @@ cd <build>
 - The Allen CI benchmarks every merge request on the RTA test machines and shows per-algorithm timing against
   a master reference on the Allen performance dashboard.
 - Opening an MR on the collaboration's repository is outward-facing and goes under the human's name: the agent
-  prepares the branch (rebased on current master), the MR title ("Draft: [studies] ...") and description
+  prepares the branch (rebased on current master), the MR title ("Draft: ...") and description
   (purpose, dependencies, caveats), and the exact push command; **the human pushes or explicitly confirms**.
 - Never mark it ready, never merge, never push to someone else's branch or to master.
 
@@ -93,9 +93,8 @@ cd <build>
 
 ## Sources (and how to update)
 
-Checked on 20 Dec 2026 against the Allen repository (https://gitlab.cern.ch/lhcb/Allen), branch built:
-graph-clustering study branch at `975038f702` (based on `dad45bb01f`, 14 Oct 2026). Paths are relative to the
-Allen source tree; re-check them in the branch you build.
+Checked on 20 Dec 2026 against an Allen branch (https://gitlab.cern.ch/lhcb/Allen) based on October 2026 master.
+Paths are relative to the Allen source tree; re-check them in the branch you build.
 
 | What the skill says | Source |
 |---|---|
@@ -106,8 +105,8 @@ Allen source tree; re-check them in the branch you build.
 | JSON-loaded MLP engine `Allen::MVAModels::MultiLayerFCNN` (section 5) | `device/utils/mva_models/include/MLP.cuh` |
 | LCG toolchain (section 2) | `/cvmfs/lhcb.cern.ch/lib/lhcb/lcg-toolchains/LCG_108c/x86_64_v3-el9-gcc15+cuda13_3-opt.cmake` (exists on CVMFS, used for the T4 build) |
 | Official per-algorithm dashboard (section 6) | https://lhcb-allenpr.web.cern.ch/ (e.g. `?build=lhcb-master-mr:<MR>&reference=lhcb-master:<build>&test=Allen_hlt1_pp_run4_data&mode=algorithms&metric=time_percent`) |
-| Standalone build removed from newer master; MRs built on top of master (sections 1, 6) | observed on 20 Dec 2026: the collaborator branch rebased onto November 2026 master no longer has the standalone option; re-check with `grep -n STANDALONE CMakeLists.txt` |
-| Pitfalls (section 7) | experience from the T4 build on 20 Dec 2026: a merge-leftover line in `device/calo/CMakeLists.txt`; LHCb/Gaudi externals pinned to 12 Oct 2026 because newer LHCb removed `ODIN_WITHOUT_GAUDI` |
+| Standalone build removed from newer master; MRs built on top of master (sections 1, 6) | observed Dec 2026: branches based on November 2026 master or later no longer have the standalone option; re-check with `grep -n STANDALONE CMakeLists.txt` |
+| Pitfalls (section 7) | observed in builds (Dec 2026): merge-leftover lines in a `CMakeLists.txt`; newer LHCb externals removed `ODIN_WITHOUT_GAUDI`, so pin externals to a date matching the branch |
 | GPU access, models, flavours | the `gpu-batch-jobs` skill and its sources (CERN batch docs) |
 
 To update:

@@ -59,6 +59,8 @@ CATALOGUE = [
     "mass-fit",
     "normalisation",
     "batch-jobs",
+    "gpu-batch-jobs",
+    "allen-build",
     "build-rag",
     "timekeeper",
     "handback",
