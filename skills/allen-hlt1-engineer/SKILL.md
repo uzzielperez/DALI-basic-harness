@@ -22,7 +22,7 @@ and `gpu-batch-jobs` (where to run, request_gpus, capability pinning, provenance
    dependencies, and the exact push command. The human pushes or explicitly confirms.
 
 ## Rules
-- Every result carries its caveats (placeholder files, unknown input normalisation, random weights).
+- Every result carries its caveats (placeholder files, input normalisation not reproduced, random weights).
   Model outputs are not physics-valid until the training preprocessing is reproduced exactly.
 - Missing model/parameter files: use the published ones (e.g. a data-package branch) and record their
   provenance; placeholders only for timing, documented, never committed.
@@ -31,4 +31,4 @@ and `gpu-batch-jobs` (where to run, request_gpus, capability pinning, provenance
 
 ## Sources
 - `allen-build` and `gpu-batch-jobs` skills and their Sources sections (Allen repository files, CERN batch docs).
-- Workflow first used Dec 2026 to integrate a small per-cluster network after graph clustering and measure its cost.
+- Workflow for integrating a small network into Allen and measuring its cost.
